@@ -9,12 +9,12 @@ const DRAW: Record<FormKind, string> = {
   arc: 'Drag from one end to the other, then pull the middle handle to bend it.',
   curve: 'Click points for the curve to pass through. Double-click to finish.',
   freehand: 'Draw the shape in one stroke.',
-  circle: 'Drag from the centre out to the rim.',
-  ellipse: 'Drag from the centre out to a corner.',
+  circle: 'Drag from the center out to the rim.',
+  ellipse: 'Drag from the center out to a corner.',
   block: 'Drag along the front row.',
-  polygon: 'Drag from the centre to a corner.',
-  star: 'Drag from the centre to a point.',
-  spiral: 'Drag from the centre to the outer end.',
+  polygon: 'Drag from the center to a corner.',
+  star: 'Drag from the center to a point.',
+  spiral: 'Drag from the center to the outer end.',
 }
 
 /** One line under the top edge saying what the current tool wants next. */

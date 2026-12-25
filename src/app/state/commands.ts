@@ -1,9 +1,11 @@
 /** Everything the menus, keyboard and buttons can do, by name. Ids match main/menu.ts. */
 import { reassignSet } from '@core/assign'
 import { centroid } from '@core/geometry'
+import { findForms } from '@core/import/recognize'
 import * as ops from '@core/ops'
 import { coverAndDress } from '@core/tidy'
 import type { PerformerId, Pt } from '@core/types'
+import { plural } from '@core/words'
 import { chartCamera } from '@app/chart/camera'
 import { closeShow, openShow, saveShow, settleUnsaved } from './documents'
 import { atSet, useStore, type Panel } from './store'
@@ -146,6 +148,13 @@ export const COMMANDS: Record<string, () => void> = {
     const before = s.show
     s.apply('Find the shortest paths', (show) => reassignSet(show, s.setIndex, ids, { mode: 'easy', withinSections: true }))
     get().toast(get().show === before ? 'Everyone already has the shortest path.' : 'Reassigned within each section. The picture is unchanged.', 'good')
+  },
+  'arrange.findForms': () => {
+    const s = get()
+    const { show, found } = findForms(s.show, s.setIndex, s.selection.length > 1 ? s.selection : undefined)
+    if (!found.length) return s.toast('No clear line, arc or block of loose performers was found here.')
+    s.apply('Find lines, arcs and blocks', () => show)
+    get().toast(`Found ${plural(found.length, 'shape')}. Click an outline to change one.`, 'good')
   },
   'arrange.releaseForm': () => {
     const s = get()

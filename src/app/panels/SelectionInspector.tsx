@@ -83,11 +83,11 @@ function Spot({ show, index, id }: { show: Show; index: number; id: PerformerId 
 
   return (
     <div className="sp-spot">
-      <Segmented label="Side of the field" value={c.side === 0 ? 'on' : String(side)} onChange={(v) => change({ side: v === '1' ? 1 : 2 })} options={[{ value: '1', label: 'Side 1' }, ...(c.side === 0 ? [{ value: 'on', label: field.kind === 'floor' ? 'On centre' : `On the ${middle.yard}` }] : []), { value: '2', label: 'Side 2' }]} />
+      <Segmented label="Side of the field" value={c.side === 0 ? 'on' : String(side)} onChange={(v) => change({ side: v === '1' ? 1 : 2 })} options={[{ value: '1', label: 'Side 1' }, ...(c.side === 0 ? [{ value: 'on', label: field.kind === 'floor' ? 'On center' : `On the ${middle.yard}` }] : []), { value: '2', label: 'Side 2' }]} />
       <div className="sp-spot-row">
         <NumberInput label={field.kind === 'floor' ? 'Steps from the reference line' : 'Steps from the yard line'} unit="steps" value={c.xSteps} min={0} max={200} step={0.5} onChange={(v) => change({ xSteps: v })} />
         <Select label="Inside or outside" value={atMiddle ? 'outside' : xDir} disabled={atMiddle} options={[{ value: 'inside', label: 'inside' }, { value: 'outside', label: 'outside' }]} onChange={(v) => change({ xDir: v })} />
-        <Select label={field.kind === 'floor' ? 'Reference line' : 'Yard line'} value={c.line} options={lines.map((l) => ({ value: lineOf(l), label: field.kind === 'floor' ? (l.x ? `${l.x}-step line` : 'centre line') : `the ${l.yard}` }))} onChange={(v) => change({ line: v })} />
+        <Select label={field.kind === 'floor' ? 'Reference line' : 'Yard line'} value={c.line} options={lines.map((l) => ({ value: lineOf(l), label: field.kind === 'floor' ? (l.x ? `${l.x}-step line` : 'center line') : `the ${l.yard}` }))} onChange={(v) => change({ line: v })} />
       </div>
       <div className="sp-spot-row">
         <NumberInput label={field.kind === 'floor' ? 'Steps from the edge' : 'Steps from the hash or side line'} unit="steps" value={c.ySteps} min={0} max={200} step={0.5} onChange={(v) => change({ ySteps: v })} />
@@ -95,7 +95,7 @@ function Spot({ show, index, id }: { show: Show; index: number; id: PerformerId 
         <Select label={field.kind === 'floor' ? 'Edge' : 'Hash or side line'} value={c.ref} options={references(field).map((r) => ({ value: r.name, label: r.name.replace('side line', 'side') }))} onChange={(v) => change({ ref: v })} />
       </div>
       <div className="pair">
-        <Field label={field.kind === 'floor' ? 'Steps across from centre' : `Steps across from the ${middle.yard}`}><NumberInput label="Steps across, side 2 is positive" value={p.x} step={0.5} onChange={(x) => move({ x, y: p.y })} /></Field>
+        <Field label={field.kind === 'floor' ? 'Steps across from center' : `Steps across from the ${middle.yard}`}><NumberInput label="Steps across, side 2 is positive" value={p.x} step={0.5} onChange={(x) => move({ x, y: p.y })} /></Field>
         <Field label="Steps back from the front"><NumberInput label="Steps back from the front side line" value={p.y} step={0.5} onChange={(y) => move({ x: p.x, y })} /></Field>
       </div>
       {off && (
@@ -137,7 +137,7 @@ function Group({ show, index, ids }: Props): ReactNode {
         <Button icon="block" onClick={() => run('arrange.cover')}>Cover and dress</Button>
         <Button disabled={stacks('x')} title={stacks('x') ? 'Some would stand on the same spot' : undefined} onClick={() => run('arrange.alignY')}>Line up across</Button>
         <Button disabled={stacks('y')} title={stacks('y') ? 'Some would stand on the same spot' : undefined} onClick={() => run('arrange.alignX')}>Line up front to back</Button>
-        <Button icon="mirror" onClick={() => run('arrange.mirror')}>{show.field.kind === 'floor' ? 'Mirror over centre' : `Mirror over the ${yardLines(show.field).find((l) => l.x === 0)?.yard ?? 50}`}</Button>
+        <Button icon="mirror" onClick={() => run('arrange.mirror')}>{show.field.kind === 'floor' ? 'Mirror over center' : `Mirror over the ${yardLines(show.field).find((l) => l.x === 0)?.yard ?? 50}`}</Button>
         <Button onClick={() => editSpots('Flip', (s, i) => ops.mirrorSelection(s, i, ids, c.x))}>Flip in place</Button>
       </div>
       <div className="pair">
@@ -188,7 +188,7 @@ const MODES: { value: AssignMode; label: string; help: string }[] = [
   { value: 'easy', label: 'Nobody bumps', help: 'Keeps paths clear of each other first, then keeps the longest walk short.' },
   { value: 'fair', label: 'Nobody walks far', help: 'Makes the longest walk as short as it can be.' },
   { value: 'smooth', label: 'Shortest overall', help: 'Least walking added up, with the fewest crossings.' },
-  { value: 'order', label: 'Keep neighbours', help: 'People stay beside the people they stood beside.' },
+  { value: 'order', label: 'Keep neighbors', help: 'People stay beside the people they stood beside.' },
 ]
 
 interface Cost { walk: number; step: number; hits: number; nextStep: number; nextHits: number }

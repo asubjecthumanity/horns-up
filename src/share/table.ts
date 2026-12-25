@@ -27,7 +27,7 @@ const round = (v: number): number => Math.round(v * 1000) / 1000
 export function makeCsv(sheet: Sheet, opts: TableOptions): string {
   const { show } = sheet
   const people = new Map(sheet.people.map((p) => [p.id, p]))
-  const columns = show.field.kind === 'floor' ? COLUMNS.map((c) => (c === 'Steps from the 50' ? 'Steps from the centre' : c)) : COLUMNS
+  const columns = show.field.kind === 'floor' ? COLUMNS.map((c) => (c === 'Steps from the 50' ? 'Steps from the center' : c)) : COLUMNS
   const lines = [columns.map(csvCell).join(',')]
   for (const id of opts.people) {
     const p = people.get(id)

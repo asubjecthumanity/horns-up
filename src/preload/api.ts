@@ -14,6 +14,8 @@ export interface DeskApi {
   openFile: (opts: { title: string; filters: FileFilter[] }) => Promise<OpenedFile | null>
   /** Reads a file the user already chose: a recent file, or one double-clicked in Finder or Explorer. */
   readFile: (path: string) => Promise<OpenedFile>
+  /** Where a file dropped on the window lives on disk; empty when it has no place of its own. */
+  pathOf: (file: File) => string
   /** Asks where to save; null when cancelled. */
   chooseSavePath: (opts: { title: string; defaultName: string; filters: FileFilter[] }) => Promise<string | null>
   /** Writes safely: to a temporary file first, then swaps it in. Keeps the previous version beside app data. */

@@ -57,7 +57,7 @@ export function FormInspector({ show, index, form }: { show: Show; index: number
               <p className="quiet-text">
                 {needed > room
                   ? `They need ${tenth(needed)} steps and the shape is ${tenth(room)}, so ${isClosed(form) ? 'they lap round and crowd the start' : 'the ends run past it'}.`
-                  : `They take up ${tenth(needed)} of its ${tenth(room)} steps${isClosed(form) ? ', which leaves a gap before the first person' : ', centred'}.`}
+                  : `They take up ${tenth(needed)} of its ${tenth(room)} steps${isClosed(form) ? ', which leaves a gap before the first person' : ', centered'}.`}
               </p>
             )}
             {(form.kind === 'curve' || form.kind === 'freehand') && <Field label="Join the ends" row><Switch label="Join the ends" on={!!form.closed} onChange={(closed) => update(closed ? 'Join ends' : 'Open ends', { closed })} /></Field>}
@@ -69,7 +69,7 @@ export function FormInspector({ show, index, form }: { show: Show; index: number
         <div className="wrap">
           {index > 0 && <Button onClick={() => seat('easy')}>Easiest walk</Button>}
           {index > 0 && <Button onClick={() => seat('fair')}>Nobody walks far</Button>}
-          {index > 0 && <Button onClick={() => seat('order')}>Keep neighbours</Button>}
+          {index > 0 && <Button onClick={() => seat('order')}>Keep neighbors</Button>}
           <Button onClick={() => seat('section')}>By section</Button>
           <Button onClick={() => seat('label')}>By label</Button>
         </div>

@@ -6,15 +6,22 @@ const NAMES = {
 } as const
 export type ChartTheme = Record<keyof typeof NAMES, string> & { dark: boolean; font: string }
 
+/** The colours as they stand inside one part of the page, which may carry its own data-theme. */
+export function themeOf(el: Element, dark: boolean): ChartTheme {
+  const css = getComputedStyle(el)
+  return {
+    ...(Object.fromEntries(Object.entries(NAMES).map(([k, v]) => [k, css.getPropertyValue(v).trim()])) as Record<keyof typeof NAMES, string>),
+    dark,
+    font: "'Atkinson Hyperlegible Next Variable', system-ui, sans-serif",
+  }
+}
+
 let cached: { key: string; theme: ChartTheme } | null = null
 export function chartTheme(): ChartTheme {
   const root = document.documentElement
   const key = root.dataset.theme ?? 'day'
   if (cached?.key === key) return cached.theme
-  const css = getComputedStyle(root)
-  const theme = Object.fromEntries(Object.entries(NAMES).map(([k, v]) => [k, css.getPropertyValue(v).trim()])) as unknown as ChartTheme
-  theme.dark = key === 'lot'
-  theme.font = "'Atkinson Hyperlegible Next Variable', system-ui, sans-serif"
+  const theme = themeOf(root, key === 'lot')
   cached = { key, theme }
   return theme
 }

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { DeskApi } from './api'
 
 const call = <T>(channel: string) => (...args: unknown[]): Promise<T> => ipcRenderer.invoke(channel, ...args) as Promise<T>
@@ -13,6 +13,7 @@ const api: DeskApi = {
   version: process.argv.find((a) => a.startsWith('--app-version='))?.slice(14) ?? '',
   openFile: call('file:open'),
   readFile: call('file:read'),
+  pathOf: (file) => webUtils.getPathForFile(file),
   chooseSavePath: call('file:choose-save'),
   writeFile: call('file:write'),
   chooseFolder: call('file:choose-folder'),

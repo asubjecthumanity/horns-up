@@ -30,7 +30,7 @@ export function PropInspector({ show, index, prop }: { show: Show; index: number
           <Field label="Tall"><NumberInput label="Steps tall" value={prop.height} min={0} max={30} step={0.5} onChange={(height) => define('Resize prop', { height }, 'height')} /></Field>
         </div>
         <p className="quiet-text">{`In steps. That is ${feet(prop.width)} wide, ${feet(prop.depth)} deep and ${feet(prop.height)} tall.`}</p>
-        <Field label="Colour" row><ColorInput label="Prop colour" value={prop.color} onChange={(color) => define('Change prop colour', { color }, 'color')} /></Field>
+        <Field label="Color" row><ColorInput label="Prop color" value={prop.color} onChange={(color) => define('Change prop color', { color }, 'color')} /></Field>
         <Picture prop={prop} />
         <Field label="People may stand on it" row><Switch label="People may stand on it" on={prop.walkable} onChange={(walkable) => define(walkable ? 'Allow people on prop' : 'Keep people off prop', { walkable })} /></Field>
       </Block>

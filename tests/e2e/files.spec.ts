@@ -31,6 +31,7 @@ test('asks about unsaved work before the window closes, and Cancel keeps the sho
   const { show, ids } = showWith(4)
   writeShow(path, show)
   const { app, page, menu } = await launch(home, path)
+  await expect(page.getByRole('application').first()).toBeVisible()
   await menu('edit.selectAll')
   await page.keyboard.press('ArrowUp')
   await answerQuestions(app, 'Cancel')

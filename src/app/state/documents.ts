@@ -61,7 +61,8 @@ export async function openShow(path?: string): Promise<void> {
     useStore.getState().load({ ...doc, path: file.path })
     await window.desk.addRecent(file.path)
   } catch (e) {
-    toast(message(e), 'bad')
+    if (path && /ENOENT/.test(message(e))) toast('That show is not where it was. It may have been moved, renamed or deleted.', 'bad', { label: 'Look for it…', run: () => void openShow() })
+    else toast(message(e), 'bad')
     if (path) await window.desk.forgetRecent(path)
   }
 }

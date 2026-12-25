@@ -100,7 +100,7 @@ export function PaperOptions({ kind, show, state, onState }: { kind: PaperKind; 
         {cards.size !== 'full' && (
           <>
             <Choice label="After cutting" value={cards.order} onChange={(v) => choose('cards', { order: v })} options={[{ value: 'stack', label: 'Piles in order' }, { value: 'across', label: 'Pages in order' }]} />
-            <p className="ex-note">{cards.order === 'across' ? 'Neighbours print side by side. Best when each page is cut by itself.' : cards.size === 'quarter' ? 'Cut the whole pile at once. Stack the four piles from the top: top left, top right, bottom left, bottom right. The cards are in order.' : 'Cut the whole pile at once and put the left pile on the right one. The cards are in order.'}</p>
+            <p className="ex-note">{cards.order === 'across' ? 'Neighbors print side by side. Best when each page is cut by itself.' : cards.size === 'quarter' ? 'Cut the whole pile at once. Stack the four piles from the top: top left, top right, bottom left, bottom right. The cards are in order.' : 'Cut the whole pile at once and put the left pile on the right one. The cards are in order.'}</p>
           </>
         )}
         {paper}

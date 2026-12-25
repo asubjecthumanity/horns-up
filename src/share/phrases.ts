@@ -7,7 +7,7 @@ export type Wording = 'full' | 'medium' | 'short'
 
 export function sideWords(c: Coordinate, field: FieldSpec, wording: Wording): string {
   const floor = field.kind === 'floor'
-  const line = floor ? (c.line === '0' ? 'centre line' : `${c.line}-step line`) : c.line
+  const line = floor ? (c.line === '0' ? 'center line' : `${c.line}-step line`) : c.line
   const side = c.side ? (wording === 'full' ? `Side ${c.side}: ` : `S${c.side}: `) : ''
   if (c.xDir === 'on') return side ? `${side}on ${line}` : `On ${line}`
   const dir = wording === 'short' ? (c.xDir === 'inside' ? 'in' : 'out') : c.xDir

@@ -21,6 +21,7 @@ const desk: DeskApi = {
       input.click()
     }),
   readFile: async (path) => ({ path, name: path, data: files.get(path) ?? new Uint8Array() }),
+  pathOf: () => '',
   chooseSavePath: async ({ defaultName }) => `/dev/${defaultName}`,
   writeFile: async (path, data) => {
     files.set(path, data)

@@ -31,7 +31,7 @@ mac:
     - { target: dmg, arch: [arm64, x64] }
   artifactName: Coverdown-${version}-mac-${arch}.${ext}
   extendInfo:
-    NSHumanReadableCopyright: Copyright © 2026 Freeman Miller. MIT licence.
+    NSHumanReadableCopyright: Copyright © 2026 Freeman Miller. MIT license.
 dmg:
   title: Coverdown
   contents:

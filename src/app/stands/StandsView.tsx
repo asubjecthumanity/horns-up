@@ -184,7 +184,7 @@ export function StandsView(): ReactNode {
       <div className="stands-bar">
         <Segmented label="Camera" value={camera} options={show.performers.length ? CAMERAS : CAMERAS.filter((c) => c.value !== 'performer')} onChange={chooseCamera} />
         <IconButton icon={mood === 'night' ? 'moon' : 'sun'} label={mood === 'night' ? 'Change to afternoon' : 'Change to night'} tipSide="top" onClick={() => useLook.setState({ mood: mood === 'night' ? 'afternoon' : 'night' })} />
-        <IconButton icon="people" label="Section colours on the ground" pressed={dots ?? camera === 'top'} tipSide="top" onClick={() => useLook.setState({ dots: !(dots ?? camera === 'top') })} />
+        <IconButton icon="people" label="Section colors on the ground" pressed={dots ?? camera === 'top'} tipSide="top" onClick={() => useLook.setState({ dots: !(dots ?? camera === 'top') })} />
       </div>
     </div>
   )

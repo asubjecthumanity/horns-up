@@ -17,7 +17,7 @@ export function ViewBar(): ReactNode {
           { label: 'Labels', checked: o.labels, run: () => setOverlay({ labels: !o.labels }) },
           { label: 'Names instead of numbers', checked: o.names, run: () => setOverlay({ names: !o.names }) },
           { label: 'Paths into this set', checked: o.paths, run: () => setOverlay({ paths: !o.paths }) },
-          { label: 'Colour paths by step size', checked: o.stepHeat, run: () => setOverlay({ stepHeat: !o.stepHeat, paths: true }) },
+          { label: 'Color paths by step size', checked: o.stepHeat, run: () => setOverlay({ stepHeat: !o.stepHeat, paths: true }) },
           { label: 'Previous set', checked: o.ghostPrev, run: () => setOverlay({ ghostPrev: !o.ghostPrev }) },
           { label: 'Next set', checked: o.ghostNext, run: () => setOverlay({ ghostNext: !o.ghostNext }) },
           'line',

@@ -78,7 +78,7 @@ const steps = (v: number): string => `${formatSteps(v)} ${v === 1 ? 'step' : 'st
 
 /** "Side 1: 2.5 steps outside the 45" */
 export function describeX(c: Coordinate, field: FieldSpec): string {
-  const line = field.kind === 'floor' ? (c.line === '0' ? 'centre line' : `${c.line}-step line`) : c.line
+  const line = field.kind === 'floor' ? (c.line === '0' ? 'center line' : `${c.line}-step line`) : c.line
   const prefix = c.side ? `Side ${c.side}: ` : ''
   return prefix + (c.xDir === 'on' ? `on the ${line}` : `${steps(c.xSteps)} ${c.xDir} the ${line}`)
 }

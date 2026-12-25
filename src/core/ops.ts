@@ -425,7 +425,7 @@ function stagingSpot(show: Show, count: number): Pt {
   return { x, y }
 }
 
-const sortPerformers = (sections: Section[], list: Performer[]): Performer[] => {
+export const sortPerformers = (sections: Section[], list: Performer[]): Performer[] => {
   const order = new Map(sections.map((s, i) => [s.id, i]))
   return list.slice().sort((a, b) => (order.get(a.sectionId) ?? 99) - (order.get(b.sectionId) ?? 99) || a.number - b.number)
 }

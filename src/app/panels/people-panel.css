@@ -1,0 +1,41 @@
+.pp { display: flex; flex-direction: column; min-height: 100%; font-size: var(--t-s); }
+.pp-top { gap: var(--s2); position: sticky; top: 0; z-index: 2; background: var(--panel); }
+.pp-top h3 { font-size: var(--t-m); }
+.pp-open { font-weight: 400; color: var(--ink-2); }
+.pp-change { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pp-change .btn { padding: 0 6px; }
+.pp-search { position: relative; }
+.pp-search svg { position: absolute; left: 8px; top: 7px; color: var(--ink-2); pointer-events: none; }
+.pp-search .input { padding-left: 28px; }
+
+.pp-list { padding: 4px 0 var(--s4); }
+.pp-group + .pp-group { border-top: 1px solid var(--line-2); }
+.pp-group > header { display: flex; align-items: center; gap: 2px; padding: 3px 8px; }
+.pp-title { display: grid; grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--s2); flex: 1; min-width: 0; min-height: 28px; padding: 0 8px 0 4px; border: 0; border-radius: var(--r-s); background: none; text-align: left; font-weight: 600; }
+.pp-title:hover { background: var(--sunk); }
+.pp-code { color: var(--ink-2); font-weight: 400; }
+.pp-size { font-weight: 560; }
+.pp-group > header[data-picked='true'] .pp-size { padding: 0 6px; border-radius: 9px; background: var(--go-soft); color: var(--go); }
+
+.pp-group ul { padding: 0 8px 6px 12px; }
+/* Three hundred rows stay quick because the ones out of sight are never laid out. */
+.pp-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; min-height: 26px; border-radius: var(--r-s); content-visibility: auto; contain-intrinsic-height: auto 26px; scroll-margin: 170px 0 30px; }
+.pp-row[data-on='true'] { background: var(--go-soft); }
+.pp-row[data-open='true'] { background: var(--paper); box-shadow: 0 0 0 1px var(--line); margin: 3px 0; }
+.pp-label { height: 24px; padding: 0 6px; border: 0; border-radius: var(--r-s); background: none; text-align: left; font-weight: 620; }
+.pp-label:hover { background: var(--sunk); }
+.pp-row[data-on='true'] .pp-label { color: var(--go); }
+.pp-name { min-width: 0; height: 24px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--r-s); background: transparent; text-overflow: ellipsis; }
+.pp-name::placeholder { color: var(--ink-3); }
+.pp-name:hover { border-color: var(--control-line); }
+.pp-name:focus-visible { border-color: var(--go); background: var(--paper); outline-offset: -1px; }
+.pp-more { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 26px; height: 24px; padding: 0 6px; border: 0; border-radius: var(--r-s); background: none; color: var(--ink-2); }
+.pp-more:hover { background: var(--sunk); color: var(--ink); }
+.pp-none { padding: 2px 16px 10px 44px; color: var(--ink-2); }
+
+.pp-details { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px var(--s2); padding: 8px 10px 12px; border-top: 1px solid var(--line-2); }
+.pp-details > :not(.field:nth-child(-n + 2)) { grid-column: 1 / -1; }
+.pp-line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.pp-limit { width: 112px; }
+.pp-actions { display: flex; gap: 6px; }
+.pp-actions:empty { display: none; }
