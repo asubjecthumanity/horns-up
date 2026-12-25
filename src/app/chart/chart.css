@@ -1,0 +1,37 @@
+.chart { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--chart-out); }
+.chart-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.chart-canvas:focus-visible { outline: none; }
+.chart:has(.chart-canvas:focus-visible)::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--go); pointer-events: none; }
+
+.chart-readout {
+  position: absolute;
+  display: grid;
+  padding: 6px 10px;
+  border-radius: var(--r-s);
+  background: var(--ink);
+  color: var(--ground);
+  font-size: var(--t-s);
+  line-height: 1.4;
+  white-space: pre;
+  pointer-events: none;
+  z-index: 3;
+}
+.chart-readout strong { font-weight: 660; }
+
+.tool-hint {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  max-width: calc(100% - 40px);
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--panel);
+  font-size: var(--t-s);
+  box-shadow: var(--lift);
+  z-index: 4;
+}

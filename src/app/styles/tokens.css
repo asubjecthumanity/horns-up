@@ -1,0 +1,118 @@
+/*
+ * Colour means something here:
+ *   section colours  people, and nothing else
+ *   --go             press this, or this is switched on (turf)
+ *   --now            the playhead and the set you are on (end-zone pylon)
+ *   --flag           a problem to look at (penalty flag)
+ *   --stop           cannot be marched; also destructive actions
+ * Everything else stays quiet so the dots can be read.
+ *
+ * Two grounds: "day", a painted chart; "lot", the rehearsal parking lot at night.
+ */
+:root {
+  --font: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+
+  --t-xs: 11px;
+  --t-s: 12.5px;
+  --t-m: 14px;
+  --t-l: 17px;
+  --t-xl: 24px;
+  --t-set: 64px;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 36px;
+
+  --r-s: 4px;
+  --r-m: 7px;
+  --control: 28px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root,
+[data-theme='day'] {
+  color-scheme: light;
+  --ground: #dfe5e1;
+  --panel: #f1f4f2;
+  --paper: #ffffff;
+  --sunk: #e4e9e6;
+  --ink: #17211c;
+  --ink-2: #4a5850;
+  --ink-3: #5f6d65;
+  --line: #c3ccc6;
+  --line-2: #d8dfda;
+  --control-line: #7f8d85;
+  --go: #0b6b43;
+  --go-2: #095738;
+  --go-ink: #ffffff;
+  --go-soft: #d3e8dc;
+  --now: #e2520f;
+  --now-ink: #ab3a04;
+  --now-soft: #fbe0d2;
+  --flag: #f7c600;
+  --flag-ink: #17211c;
+  --flag-soft: #fdf1b8;
+  --stop: #b3182b;
+  --stop-soft: #f7dadd;
+  --lift: 0 1px 2px rgb(23 33 28 / 0.14), 0 8px 28px rgb(23 33 28 / 0.18);
+
+  /* The chart itself */
+  --chart: #ffffff;
+  --chart-out: #eef2ef;
+  --chart-line: #97a59c;
+  --chart-line-strong: #4f5f56;
+  --chart-grid: #e3e9e5;
+  --chart-grid-4: #cbd5ce;
+  --chart-number: #c9d4cd;
+  --chart-dot-ink: #ffffff;
+  --chart-select: #17211c;
+}
+
+[data-theme='lot'] {
+  color-scheme: dark;
+  --ground: #1d2024;
+  --panel: #282c31;
+  --paper: #33383e;
+  --sunk: #22262a;
+  --ink: #eef2ef;
+  --ink-2: #b4beb7;
+  --ink-3: #a3aea7;
+  --line: #454b52;
+  --line-2: #383d43;
+  --control-line: #7d878f;
+  --go: #45c488;
+  --go-2: #63d39d;
+  --go-ink: #0c1812;
+  --go-soft: #21463a;
+  --now: #ff7a3d;
+  --now-ink: #ff9a69;
+  --now-soft: #53301f;
+  --flag: #ffd21f;
+  --flag-ink: #17211c;
+  --flag-soft: #4d4315;
+  --stop: #ff7383;
+  --stop-soft: #54262d;
+  --lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 32px rgb(0 0 0 / 0.45);
+
+  --chart: #2f3338;
+  --chart-out: #272b2f;
+  --chart-line: #858f95;
+  --chart-line-strong: #d8dddf;
+  --chart-grid: #393e44;
+  --chart-grid-4: #4b5158;
+  --chart-number: #565d64;
+  --chart-dot-ink: #ffffff;
+  --chart-select: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

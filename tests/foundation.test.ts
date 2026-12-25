@@ -12,9 +12,12 @@ import { showWith } from './helpers'
 const hs = FIELD_PRESETS.highSchool
 
 describe('field', () => {
+  it('counts a high school field the way bands do', () => {
+    expect([hs.hashes[0]!.y, hs.hashes[1]!.y, hs.depth]).toEqual([28, 56, 84])
+  })
   it('uses rulebook measurements', () => {
-    expect(hs.depth).toBeCloseTo(85.333, 3)
-    expect(hs.hashes[0]!.y).toBeCloseTo(28.444, 3)
+    expect(FIELD_PRESETS.highSchoolExact.depth).toBeCloseTo(85.333, 3)
+    expect(FIELD_PRESETS.highSchoolExact.hashes[0]!.y).toBeCloseTo(28.444, 3)
     expect(FIELD_PRESETS.college.hashes[0]!.y).toBeCloseTo(32, 6)
     expect(yardLines(hs)).toHaveLength(21)
     expect(yardLines(hs)[0]!.yard).toBe(0)

@@ -26,9 +26,21 @@ const football = (
   ...opts,
 })
 
-/** Real rulebook measurements, so a dot on paper is a dot on grass. */
+/**
+ * Rulebook measurements, with one deliberate exception. High school hashes sit 53'4" in, which is 28.44 steps, but
+ * bands count it as 28 and stretch each step by a third of an inch. The high school field follows the bands; the
+ * exact one is there for anyone laying out dots with a tape measure.
+ */
 export const FIELD_PRESETS: Record<Exclude<FieldPresetId, 'custom'>, FieldSpec> = {
-  highSchool: football('highSchool', 'High school (NFHS)', 160, 160 / 3, 'HS'),
+  highSchool: {
+    ...football('highSchool', 'High school', 160, 160 / 3, 'HS'),
+    depth: 84,
+    hashes: [
+      { name: 'front hash', short: 'FH HS', y: 28 },
+      { name: 'back hash', short: 'BH HS', y: 56 },
+    ],
+  },
+  highSchoolExact: football('highSchoolExact', 'High school, exact inches', 160, 160 / 3, 'HS'),
   college: football('college', 'College (NCAA)', 160, 60, 'NCAA'),
   nfl: football('nfl', 'Pro (NFL)', 160, 70.75, 'NFL'),
   canadian: football('canadian', 'Canadian', 195, 72, 'CFL', { width: 176, endZone: 32 }),

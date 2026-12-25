@@ -22,7 +22,7 @@ export type SetId = Id
 
 // ───────────────────────── Field
 
-export type FieldPresetId = 'highSchool' | 'college' | 'nfl' | 'canadian' | 'floor' | 'custom'
+export type FieldPresetId = 'highSchool' | 'highSchoolExact' | 'college' | 'nfl' | 'canadian' | 'floor' | 'custom'
 
 export interface FieldSpec {
   preset: FieldPresetId

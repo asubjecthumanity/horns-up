@@ -230,6 +230,20 @@ export function putMove(show: Show, index: number, move: Move): Show {
   })
 }
 
+/** Makes people pass through exact spots on one count of the move, keeping any other stops they already had. */
+export function addStops(show: Show, index: number, count: number, spots: Record<PerformerId, Pt>): Show {
+  const set = show.sets[index]
+  if (!set || index === 0 || count <= 0 || count >= set.counts) return show
+  const ids = Object.keys(spots)
+  const stops: Record<PerformerId, { count: number; at: Pt }[]> = {}
+  for (const id of ids) {
+    const old = set.moves.find((m) => m.kind === 'waypoints' && m.performerIds.includes(id))
+    const kept = old?.kind === 'waypoints' ? (old.stops[id] ?? []).filter((s) => s.count !== count) : []
+    stops[id] = [...kept, { count, at: spots[id]! }].sort((a, b) => a.count - b.count)
+  }
+  return putMove(show, index, { id: newId('move'), kind: 'waypoints', performerIds: ids, stops })
+}
+
 export const removeMove = (show: Show, index: number, moveId: Id): Show =>
   mapSet(show, index, (set) => ({ ...set, moves: set.moves.filter((m) => m.id !== moveId) }))
 
