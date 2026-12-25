@@ -262,18 +262,24 @@ function tempoPath(onsets: Float32Array, options: BeatOptions): Float32Array {
 
 /** How strongly an uneven gap counts against a beat. */
 const TIGHTNESS = 100
+/** The tempo path cannot say to the second when a tempo changes, so this close to a change either tempo will do. */
+const CHANGE_REACH = 2.5 * FRAMES_PER_SECOND
 
 function beatFrames(onsets: Float32Array, periods: Float32Array): number[] {
   const n = onsets.length
   const score = new Float32Array(n)
   const previous = new Int32Array(n).fill(-1)
-  const logs = Float64Array.from({ length: 2 * FRAMES_PER_SECOND * 2 }, (_, i) => Math.log(i || 1))
+  const logs = Float64Array.from({ length: Math.ceil(2 * Math.max(...new Set(periods))) + 2 }, (_, i) => Math.log(i || 1))
   for (let i = 0; i < n; i++) {
-    const period = periods[i]!
-    const logPeriod = Math.log(period)
+    const before = periods[Math.max(0, i - CHANGE_REACH)]!
+    const after = periods[Math.min(n - 1, i + CHANGE_REACH)]!
+    const logBefore = Math.log(before)
+    const logAfter = Math.log(after)
+    const longest = Math.min(i, Math.round(2 * Math.max(before, after)))
     let best = 0
-    for (let gap = Math.round(period / 2); gap <= Math.round(period * 2) && gap <= i; gap++) {
-      const value = score[i - gap]! - TIGHTNESS * (logs[gap]! - logPeriod) ** 2
+    for (let gap = Math.round(Math.min(before, after) / 2); gap <= longest; gap++) {
+      const uneven = Math.min(Math.abs(logs[gap]! - logBefore), Math.abs(logs[gap]! - logAfter))
+      const value = score[i - gap]! - TIGHTNESS * uneven * uneven
       if (value > best) {
         best = value
         previous[i] = i - gap
@@ -287,13 +293,15 @@ function beatFrames(onsets: Float32Array, periods: Float32Array): number[] {
   for (let i = end; i >= 0; i = previous[i]!) beats.push(i)
   beats.reverse()
 
-  // Beats carried into the silence before and after the music are not beats. A lone sound there, such as the
-  // recording being switched on, does not count either: the music starts where more beats follow close by.
+  // Beats carried into the silence before and after the music are not beats, nor is a lone sound out there: the
+  // music starts where more beats follow close by.
   const strength = beats.map((b) => Math.max(...onsets.subarray(Math.max(0, b - 3), b + 4)))
   const usual = Math.sqrt(strength.reduce((a, s) => a + s * s, 0) / strength.length)
   const strong = strength.map((s) => s > 0.4 * usual)
   const company = (from: number): boolean => strong.slice(Math.max(0, from), from + 4).filter(Boolean).length >= 2
-  const first = strong.findIndex((s, i) => s && company(i + 1))
+  // A noisy recording being switched on looks just like a beat at second 0.
+  const switchedOn = beats[0]! < 0.05 * FRAMES_PER_SECOND && !strong[1]
+  const first = strong.findIndex((s, i) => s && company(i + 1) && !(i === 0 && switchedOn))
   const last = strong.findLastIndex((s, i) => s && company(i - 4))
   return first < 0 ? [] : beats.slice(first, last + 1)
 }

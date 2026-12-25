@@ -28,6 +28,13 @@ function strike(out: Float32Array, at: number, seconds: number, sound: (s: numbe
   for (let i = Math.max(0, from); i < Math.min(out.length, (at + seconds) * RATE); i++) out[i]! += sound(i / RATE - at)
 }
 
+/** One turn of a brassy wave: eight harmonics, looked up rather than worked out for every sample. */
+const BRASS = Float32Array.from({ length: 2048 }, (_, i) => {
+  let v = 0
+  for (let h = 1; h <= 8; h++) v += Math.sin((2 * Math.PI * h * i) / 2048) / h ** 1.2
+  return v
+})
+
 /**
  * A small marching band: bass drum, snare, cymbal, low brass and a tune that is often off the beat, with players
  * a little early or late, a slow swell, quiet passages without drums, and a noisy stadium underneath.
@@ -41,12 +48,7 @@ export function band(times: number[], opts: { seed?: number; sloppy?: number; cr
   const late = (): number => rand() * sloppy
   const horn = (at: number, seconds: number, key: number, level: number): void => {
     const f = hz(key) * (1 + rand() * 0.004)
-    strike(out, at, seconds, (s) => {
-      const env = Math.min(1, s / 0.025) * Math.min(1, (seconds - s) / 0.03)
-      let v = 0
-      for (let h = 1; h <= 8; h++) v += Math.sin(2 * Math.PI * f * h * s) / h ** 1.2
-      return level * env * v
-    })
+    strike(out, at, seconds, (s) => level * Math.min(1, s / 0.025, (seconds - s) / 0.03) * BRASS[Math.floor(f * s * 2048) & 2047]!)
   }
   const hiss = (at: number, level: number, decay: number): void => strike(out, at, decay * 6, (s) => level * rand() * Math.exp(-s / decay))
   times.forEach((t, i) => {

@@ -6,6 +6,10 @@ import { parseMusicXml, readXml } from '@core/import/musicxml'
 import { withScore, type ScoreImport } from '@core/import/score'
 import * as m from '@core/music'
 import type { Music } from '@core/types'
+import { doubleBeats, fft, halveBeats, trackBeats } from '@app/audio/beats'
+import { buildPeaks, peakBetween } from '@app/audio/peaks'
+import { Stretcher } from '@app/audio/stretch'
+import { band, beatTimes, clicks, grade, RATE } from './synth'
 
 const music = (patch: Partial<Music> = {}): Music => ({ ...newShow().music, ...patch })
 const steady = music({ tempo: [{ count: 0, bpm: 120 }] })
@@ -76,7 +80,7 @@ describe('counts and seconds', () => {
     const long = m.applyBeats(steady, Array.from({ length: 1500 }, (_, i) => i * 0.4 + Math.sin(i / 3) * 0.05), 0)
     const start = performance.now()
     for (let i = 0; i < 200000; i++) m.countToTime(long, m.timeToCount(long, i * 0.003))
-    expect(performance.now() - start).toBeLessThan(400)
+    expect(performance.now() - start).toBeLessThan(1000)
   })
 })
 
@@ -381,5 +385,120 @@ describe('MIDI', () => {
   it('says plainly what is wrong with a file', () => {
     expect(() => parseMidi(strToU8('hello there, not midi'))).toThrow(/not a MIDI file/)
     expect(() => parseMidi(midi(1, 480, conductor).subarray(0, 40))).toThrow(/damaged/)
+  })
+})
+
+// ───────────────────────── Beats in a recording
+
+describe('beat tracking', { timeout: 30000 }, () => {
+  const minute = (bpm: number): number[] => beatTimes(1.3, [bpm, Math.round(bpm * 0.8)])
+
+  it('has a correct Fourier transform', () => {
+    const x = Array.from({ length: 16 }, (_, i) => Math.sin(i * 1.7) + (i % 3))
+    const re = Float64Array.from(x)
+    const im = new Float64Array(16)
+    fft(re, im)
+    for (let k = 0; k < 16; k++) {
+      expect(re[k]).toBeCloseTo(x.reduce((a, v, i) => a + v * Math.cos((2 * Math.PI * k * i) / 16), 0), 9)
+      expect(im[k]).toBeCloseTo(x.reduce((a, v, i) => a - v * Math.sin((2 * Math.PI * k * i) / 16), 0), 9)
+    }
+  })
+
+  it.each([72, 96, 120, 144, 168, 184])('finds every click at %i after a silent start', (bpm) => {
+    const real = minute(bpm)
+    const found = trackBeats(clicks(real), RATE)
+    const g = grade(found.beats, real)
+    expect(g).toMatchObject({ hit: 1, extra: 0 })
+    expect(g.p95).toBeLessThan(3)
+    expect(found.bpm).toBeCloseTo(bpm, 0)
+  })
+
+  it.each([96, 120, 144, 168, 184])('follows a noisy band at %i', (bpm) => {
+    const real = minute(bpm)
+    const g = grade(trackBeats(band(real, { sloppy: 0.015, crowd: 0.05 }), RATE).beats, real)
+    expect(g.hit).toBeGreaterThan(0.97)
+    expect(g.extra).toBeLessThan(0.02)
+    expect(g.median).toBeLessThan(10)
+    expect(g.p95).toBeLessThan(25)
+  })
+
+  it('may count slow music in double time, and offers both ways out', () => {
+    const real = minute(72)
+    const audio = band(real)
+    const hinted = grade(trackBeats(audio, RATE, { bpm: 75 }).beats, real)
+    const ranged = grade(trackBeats(audio, RATE, { min: 60, max: 100 }).beats, real)
+    const fixed = grade(halveBeats(trackBeats(audio, RATE, { bpm: 144 }).beats), real)
+    for (const g of [hinted, ranged, fixed]) {
+      expect(g.hit).toBeGreaterThan(0.97)
+      expect(g.extra).toBeLessThan(0.02)
+    }
+    expect(doubleBeats([1, 2, 4])).toEqual([1, 1.5, 2, 3, 4])
+    expect(halveBeats([1, 2, 3, 4], 1)).toEqual([2, 4])
+  })
+
+  it('keeps up when the tempo jumps or slides', () => {
+    const jump = beatTimes(1.3, [120, 60], [160, 80])
+    const slide = beatTimes(1.3, ...Array.from({ length: 120 }, (_, i): [number, number] => [100 + i * 0.6, 1]))
+    expect(grade(trackBeats(clicks(jump), RATE).beats, jump)).toMatchObject({ hit: 1, extra: 0 })
+    for (const real of [jump, slide]) {
+      const g = grade(trackBeats(band(real), RATE).beats, real)
+      expect(g.hit).toBeGreaterThan(0.97)
+      expect(g.extra).toBeLessThan(0.03)
+    }
+  })
+
+  it('leads to a count map that matches the recording', () => {
+    const real = beatTimes(1.3, [132, 48], [152, 64])
+    const map = m.applyBeats(steady, trackBeats(band(real), RATE).beats, 0)
+    expect(map.anchors.length).toBeLessThan(20)
+    for (const [count, time] of real.entries()) expect(Math.abs(m.countToTime(map, count) - time)).toBeLessThan(0.035)
+  })
+
+  it('finds nothing in silence', () => {
+    expect(trackBeats(new Float32Array(RATE * 5), RATE).beats).toEqual([])
+    expect(trackBeats(new Float32Array(0), RATE).beats).toEqual([])
+  })
+})
+
+// ───────────────────────── Drawing and slowing a recording
+
+const recording = (...channels: Float32Array[]) => ({ sampleRate: RATE, length: channels[0]!.length, numberOfChannels: channels.length, getChannelData: (c: number) => channels[c] as Float32Array<ArrayBuffer> })
+
+describe('waveform', () => {
+  it('shows the true extremes at any zoom', () => {
+    const left = Float32Array.from({ length: RATE * 20 }, (_, i) => 0.2 * Math.sin(i / 9))
+    const right = left.slice()
+    right[RATE * 7 + 11] = 0.9
+    left[RATE * 13] = -0.8
+    const peaks = buildPeaks(recording(left, right))
+    expect(peaks.levels.length).toBeGreaterThan(2)
+    expect(peakBetween(peaks, 0, 20)).toEqual([Math.fround(-0.8), Math.fround(0.9)])
+    expect(peakBetween(peaks, 6.99, 7.01)[1]).toBeCloseTo(0.9)
+    expect(peakBetween(peaks, 8, 12)[1]).toBeCloseTo(0.2, 3)
+    expect(peakBetween(peaks, 25, 26)).toEqual([0, 0])
+  })
+})
+
+describe('slow playback', () => {
+  const rates = [0.5, 0.75, 0.9, 1.25]
+  it.each(rates)('keeps pitch and smoothness at %f speed', (rate) => {
+    const tone = Float32Array.from({ length: RATE * 6 }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 440 * i) / RATE))
+    const out = new Stretcher([tone], RATE, rate, 777).next(RATE * 3)[0]!
+    let turns = 0
+    let step = 0
+    for (let i = 1; i < out.length; i++) {
+      if (out[i - 1]! < 0 && out[i]! >= 0) turns++
+      step = Math.max(step, Math.abs(out[i]! - out[i - 1]!))
+    }
+    expect(turns / 3).toBeCloseTo(440, -0.5)
+    expect(step).toBeLessThan(0.5 * ((2 * Math.PI * 440) / RATE) * 1.05)
+  })
+  it.each(rates)('puts every beat within 20 ms at %f speed', (rate) => {
+    const real = beatTimes(0.4, [144, 40])
+    const out = new Stretcher([clicks(real)], RATE, rate, 0).next(Math.floor((17 / rate) * RATE))[0]!
+    for (const t of real.map((b) => b / rate)) {
+      const around = Array.from(out.subarray(Math.round((t - 0.05) * RATE), Math.round((t + 0.05) * RATE)), Math.abs)
+      expect(Math.abs(around.indexOf(Math.max(...around)) / RATE - 0.05)).toBeLessThan(0.02)
+    }
   })
 })

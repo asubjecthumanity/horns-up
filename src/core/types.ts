@@ -196,8 +196,8 @@ export interface Music {
   audioId?: Id
   audioName?: string
   /**
-   * Known (count, second) pairs, sorted. Between anchors time runs evenly. When there are fewer than two,
-   * `tempo` alone sets the clock.
+   * Known (count, second) pairs, sorted. Between anchors time runs evenly and `tempo` is not used. A single anchor
+   * slides the tempo list along the recording; with none, count 0 is second 0.
    */
   anchors: { count: number; time: number }[]
   /** Tempo changes, sorted by count; the first is at count 0. `ramp` slides to the next event. */

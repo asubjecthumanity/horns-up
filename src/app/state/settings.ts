@@ -8,9 +8,11 @@ export interface Settings {
   /** The short tour has been offered. */
   toured: boolean
   trackHeight: number
+  /** Clicks heard before playback starts. */
+  countOff: 0 | 4 | 8
 }
 
-const DEFAULTS: Settings = { theme: 'day', rounding: 0.25, toured: false, trackHeight: 172 }
+const DEFAULTS: Settings = { theme: 'day', rounding: 0.25, toured: false, trackHeight: 172, countOff: 0 }
 
 export const useSettings = create<Settings & { set: (patch: Partial<Settings>) => void }>((set) => ({
   ...DEFAULTS,
