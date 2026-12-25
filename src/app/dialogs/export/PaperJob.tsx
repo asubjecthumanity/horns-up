@@ -124,7 +124,7 @@ export function PaperOptions({ kind, show, state, onState }: { kind: PaperKind; 
         <Toggle label="Walks from the set before" on={charts.paths} onChange={(v) => choose('charts', { paths: v })} />
         <Toggle label="Next set, faintly" on={charts.ghostNext} onChange={(v) => choose('charts', { ghostNext: v })} />
         {anyNotes && <Toggle label="Notes" on={charts.notes} onChange={(v) => choose('charts', { notes: v })} />}
-        {anyInk && <Toggle label="Pen marks" on={charts.ink} onChange={(v) => choose('charts', { ink: v })} />}
+        {anyInk && <Toggle label="Pencil marks" on={charts.ink} onChange={(v) => choose('charts', { ink: v })} />}
         <Toggle label="Black and white" help="Clear on a school copier" on={charts.plain} onChange={(v) => choose('charts', { plain: v })} />
       </>
     )
@@ -136,7 +136,7 @@ export function PaperOptions({ kind, show, state, onState }: { kind: PaperKind; 
         <Choice label="Seen" value={storyboard.view} onChange={(v) => choose('storyboard', { view: v })} options={VIEWS} />
         {paper}
         {anyNotes && <Toggle label="Notes" on={storyboard.notes} onChange={(v) => choose('storyboard', { notes: v })} />}
-        {anyInk && <Toggle label="Pen marks" on={storyboard.ink} onChange={(v) => choose('storyboard', { ink: v })} />}
+        {anyInk && <Toggle label="Pencil marks" on={storyboard.ink} onChange={(v) => choose('storyboard', { ink: v })} />}
         <Toggle label="Black and white" on={storyboard.plain} onChange={(v) => choose('storyboard', { plain: v })} />
       </>
     )
