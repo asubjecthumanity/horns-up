@@ -47,6 +47,12 @@ test('without a mouse: menus keep the arrow keys, dialogs give focus back, Enter
 
   await page.evaluate(() => window.desk.setSize(1.5))
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  // Less room than a 1366 by 768 screen leaves once the taskbar and the title bar are taken off.
+  await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0]!
+    win.setMinimumSize(300, 300)
+    win.setContentSize(1024, 640)
+  })
   for (const name of ['Arc', 'Circle', 'Pencil']) {
     const tool = page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name })
     await expect(tool).toBeInViewport({ ratio: 1 })
