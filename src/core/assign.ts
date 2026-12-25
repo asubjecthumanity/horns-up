@@ -2,8 +2,7 @@
 import type { DrillSet, Form, PerformerId, Pt, Show } from './types'
 import { dist } from './geometry'
 import { formSpots, isClosed } from './forms'
-import { readingOrder, readLine } from './lines'
-import { mapSet } from './ops'
+import { readingOrder, readRow } from './rows'
 
 /**
  * Hungarian method (shortest augmenting paths), O(n³). cost[i * n + j] = cost of person i taking spot j.
@@ -78,6 +77,8 @@ function feasible(d: Float64Array, n: number, limit: number): boolean {
 }
 
 export type AssignMode =
+  /** Nobody brushes past anybody if that can be managed, and then nobody walks far. The one to reach for first. */
+  | 'easy'
   /** Smallest total of squared distances. Straight paths rarely cross and never swap head-on. */
   | 'smooth'
   /** Makes the longest walk as short as it can be, then smooths the rest. */
@@ -91,6 +92,14 @@ export function assign(from: Pt[], to: Pt[], mode: AssignMode, closed = false): 
   if (n !== to.length) throw new Error('People and spots must match')
   if (n < 2) return from.map((_, i) => i)
   if (mode === 'order') return keepOrder(from, to, closed)
+  if (mode === 'easy') return easiest(from, to)
+  const { d, cost } = costs(from, to)
+  if (mode === 'smooth') return Array.from(solveAssignment(cost, n))
+  return within(d, cost, n, shortestLongest(d, n))
+}
+
+function costs(from: Pt[], to: Pt[]): { d: Float64Array; cost: Float64Array } {
+  const n = from.length
   const d = new Float64Array(n * n)
   const cost = new Float64Array(n * n)
   for (let i = 0; i < n; i++)
@@ -99,21 +108,77 @@ export function assign(from: Pt[], to: Pt[], mode: AssignMode, closed = false): 
       d[i * n + j] = x
       cost[i * n + j] = x * x
     }
-  if (mode === 'fair') {
-    const options = Float64Array.from(d).sort()
-    let lo = 0
-    let hi = options.length - 1
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1
-      if (feasible(d, n, options[mid]!)) hi = mid
-      else lo = mid + 1
-    }
-    const limit = options[lo]! + 1e-9
-    // Large enough to rule a pair out, small enough to keep the arithmetic exact.
-    const wall = (options[options.length - 1]! ** 2 + 1) * n
-    for (let k = 0; k < cost.length; k++) if (d[k]! > limit) cost[k] = wall
+  return { d, cost }
+}
+
+/** The shortest that the longest walk can be. */
+function shortestLongest(d: Float64Array, n: number): number {
+  const options = Float64Array.from(d).sort()
+  let lo = 0
+  let hi = options.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (feasible(d, n, options[mid]!)) hi = mid
+    else lo = mid + 1
   }
-  return Array.from(solveAssignment(cost, n))
+  return options[lo]!
+}
+
+/** The smoothest answer in which nobody walks further than `limit`. */
+function within(d: Float64Array, cost: Float64Array, n: number, limit: number): number[] {
+  let far = 0
+  for (const x of d) if (x > far) far = x
+  // Large enough to rule a pair out, small enough to keep the arithmetic exact.
+  const wall = (far * far + 1) * n
+  return Array.from(solveAssignment(cost.map((c, k) => (d[k]! > limit + 1e-9 ? wall : c)), n))
+}
+
+/** Closer than this in passing, in steps, and two people brush shoulders. */
+const BRUSH = 1
+
+/**
+ * Smooth paths keep clear of each other but can send one person a long way; fair paths do the opposite. This looks at
+ * both ends and a few answers between, and takes the shortest longest walk among those with the fewest near misses.
+ */
+function easiest(from: Pt[], to: Pt[]): number[] {
+  const n = from.length
+  const { d, cost } = costs(from, to)
+  const longest = (map: number[]): number => map.reduce((most, j, i) => Math.max(most, d[i * n + j]!), 0)
+  const low = shortestLongest(d, n)
+  let best = within(d, cost, n, low)
+  let bestMisses = nearMisses(from, to, best)
+  if (!bestMisses) return best
+  const smooth = Array.from(solveAssignment(cost, n))
+  const high = longest(smooth)
+  // The answers between cost a moment each, and with this many people on one form a moment starts to show.
+  for (const u of n > 150 ? [1] : [0.25, 0.5, 0.75, 1]) {
+    const map = u === 1 ? smooth : within(d, cost, n, low + (high - low) * u)
+    const misses = nearMisses(from, to, map)
+    if (misses < bestMisses) {
+      best = map
+      bestMisses = misses
+    }
+    if (!misses) break
+  }
+  return best
+}
+
+/** Pairs who come within a shoulder's width when everyone walks straight and arrives together. */
+function nearMisses(from: Pt[], to: Pt[], map: number[]): number {
+  let count = 0
+  for (let i = 0; i < from.length; i++)
+    for (let j = i + 1; j < from.length; j++) {
+      const px = from[j]!.x - from[i]!.x
+      const py = from[j]!.y - from[i]!.y
+      const [a, b] = [to[map[i]!]!, to[map[j]!]!]
+      const vx = b.x - a.x - px
+      const vy = b.y - a.y - py
+      const vv = vx * vx + vy * vy
+      const u = vv < 1e-12 ? 0 : Math.max(0, Math.min(1, -(px * vx + py * vy) / vv))
+      // Starting or ending that close is the picture itself, whoever stands there.
+      if (u > 0 && u < 1 && (px + vx * u) ** 2 + (py + vy * u) ** 2 < BRUSH * BRUSH) count++
+    }
+  return count
 }
 
 function keepOrder(from: Pt[], to: Pt[], closed: boolean): number[] {
@@ -150,16 +215,16 @@ export interface ReassignOptions {
   mode: AssignMode
   /** People may only trade with others in their own section, so the instrument picture stays the same. */
   withinSections: boolean
+  /** Keep the trades for the rest of the show: later moves stay exactly as they were, with new people walking them. */
+  onward?: boolean
 }
 
-/**
- * Keeps the picture in set `index` exactly as it is but changes who stands where, for the easiest move from the set
- * before. Forms keep their shape; only their slots change hands.
- */
-export function reassignSet(show: Show, index: number, ids: PerformerId[], opts: ReassignOptions): Show {
+/** Who should take whose spot in set `index` for the easiest walk from the set before: person → owner of the spot. */
+function findTrades(show: Show, index: number, ids: PerformerId[], opts: ReassignOptions): Map<PerformerId, PerformerId> {
+  const takes = new Map<PerformerId, PerformerId>()
   const prev = show.sets[index - 1]
   const cur = show.sets[index]
-  if (!prev || !cur) return show
+  if (!prev || !cur) return takes
   const sectionOf = new Map(show.performers.map((p) => [p.id, p.sectionId]))
   const groups = new Map<string, PerformerId[]>()
   for (const id of ids) {
@@ -169,22 +234,33 @@ export function reassignSet(show: Show, index: number, ids: PerformerId[], opts:
     if (g) g.push(id)
     else groups.set(key, [id])
   }
-  /** person → person whose spot they take */
-  const takes = new Map<PerformerId, PerformerId>()
   for (const g of groups.values()) {
+    const at = (set: DrillSet) => (id: PerformerId): Pt => set.positions[id]!
     // Keeping neighbours together only means something when both ends are read as lines.
-    const read = (set: DrillSet): PerformerId[] => (opts.mode === 'order' ? readingOrder(g.map((id) => set.positions[id]!)).map((k) => g[k]!) : g)
+    const read = (set: DrillSet): PerformerId[] => (opts.mode === 'order' ? readingOrder(g.map(at(set))).map((k) => g[k]!) : g)
     const walkers = read(prev)
     const spots = read(cur)
-    const map = assign(walkers.map((id) => prev.positions[id]!), spots.map((id) => cur.positions[id]!), opts.mode, opts.mode === 'order' && !!readLine(spots.map((id) => cur.positions[id]!))?.closed)
+    const loop = opts.mode === 'order' && !!readRow(spots.map(at(cur)))?.closed
+    const map = assign(walkers.map(at(prev)), spots.map(at(cur)), opts.mode, loop)
     walkers.forEach((id, i) => {
       const spot = spots[map[i]!]!
       if (spot !== id) takes.set(id, spot)
     })
   }
+  return takes
+}
+
+/**
+ * Keeps the picture in set `index` exactly as it is but changes who stands where, for the easiest move from the set
+ * before. Forms keep their shape; only their slots change hands.
+ */
+export function reassignSet(show: Show, index: number, ids: PerformerId[], opts: ReassignOptions): Show {
+  const takes = findTrades(show, index, ids, opts)
   if (!takes.size) return show
   const heir = new Map<PerformerId, PerformerId>([...takes].map(([who, spot]) => [spot, who]))
-  return mapSet(show, index, (set): DrillSet => {
+  const trade = (id: PerformerId): PerformerId => heir.get(id) ?? id
+  const sets = show.sets.map((set, i): DrillSet => {
+    if (i < index || (i > index && !opts.onward)) return set
     const positions = { ...set.positions }
     const facings = { ...set.facings }
     for (const [who, spot] of takes) {
@@ -192,16 +268,22 @@ export function reassignSet(show: Show, index: number, ids: PerformerId[], opts:
       if (set.facings[spot] === undefined) delete facings[who]
       else facings[who] = set.facings[spot]!
     }
-    const moved = new Set(takes.keys())
     return {
       ...set,
       positions,
       facings,
-      forms: set.forms.map((f) => (f.slots.some((s) => s && heir.has(s)) ? { ...f, slots: f.slots.map((s) => (s ? (heir.get(s) ?? s) : s)) } : f)),
-      // A move shaped for one person's path makes no sense for another's.
-      moves: set.moves
-        .map((m) => (m.performerIds.some((id) => moved.has(id)) ? { ...m, performerIds: m.performerIds.filter((id) => !moved.has(id)) } : m))
-        .filter((m) => m.performerIds.length > 0),
+      forms: set.forms.map((f) => (f.slots.some((s) => s && heir.has(s)) ? { ...f, slots: f.slots.map((s) => (s ? trade(s) : s)) } : f)),
+      moves:
+        i > index
+          ? set.moves.map((m) => {
+              const performerIds = m.performerIds.map(trade)
+              return m.kind === 'waypoints' ? { ...m, performerIds, stops: Object.fromEntries(Object.entries(m.stops).map(([id, list]) => [trade(id), list])) } : { ...m, performerIds }
+            })
+          : // A move shaped for one person's path makes no sense for another's.
+            set.moves
+              .map((m) => (m.performerIds.some((id) => takes.has(id)) ? { ...m, performerIds: m.performerIds.filter((id) => !takes.has(id)) } : m))
+              .filter((m) => m.performerIds.length > 0),
     }
   })
+  return { ...show, sets }
 }

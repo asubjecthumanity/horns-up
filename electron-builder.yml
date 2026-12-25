@@ -7,6 +7,8 @@ directories:
 files:
   - out/**
   - package.json
+extraResources:
+  - { from: THIRD-PARTY.txt, to: THIRD-PARTY.txt }
 # Everything the app needs is bundled by Vite; nothing native, so Windows builds come off a Mac.
 npmRebuild: false
 asar: true

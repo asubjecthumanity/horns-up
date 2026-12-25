@@ -20,6 +20,24 @@ describe('assignment', () => {
       expect(total(solveAssignment(c, n))).toBe(Math.min(...perms([0, 1, 2, 3, 4, 5]).map(total)))
     }
   })
+  it('easy mode clears the near misses fair mode leaves, without the longest walk smooth mode asks for', () => {
+    // A 36-person block opening into a ring.
+    const from = Array.from({ length: 36 }, (_, i) => ({ x: (i % 6) * 2, y: Math.floor(i / 6) * 2 }))
+    const to = Array.from({ length: 36 }, (_, i) => ({ x: 20 + 14 * Math.cos((i / 18) * Math.PI), y: 10 + 14 * Math.sin((i / 18) * Math.PI) }))
+    const longest = (map: number[]): number => Math.max(...map.map((j, i) => dist(from[i]!, to[j]!)))
+    const misses = (map: number[]): number => {
+      const at = (i: number, u: number): Pt => ({ x: from[i]!.x + (to[map[i]!]!.x - from[i]!.x) * u, y: from[i]!.y + (to[map[i]!]!.y - from[i]!.y) * u })
+      let n = 0
+      for (let i = 0; i < 36; i++)
+        for (let j = i + 1; j < 36; j++) for (let k = 1; k < 200; k++) if (dist(at(i, k / 200), at(j, k / 200)) < 0.98) { n++; break }
+      return n
+    }
+    const easy = assign(from, to, 'easy')
+    expect(new Set(easy).size).toBe(36)
+    expect(misses(assign(from, to, 'fair'))).toBeGreaterThan(0)
+    expect(misses(easy)).toBe(0)
+    expect(longest(easy)).toBeLessThan(longest(assign(from, to, 'smooth')))
+  })
   it('fair mode has the shortest possible longest walk', () => {
     const r = rand(3)
     const from: Pt[] = Array.from({ length: 40 }, () => ({ x: r() * 60, y: r() * 40 }))

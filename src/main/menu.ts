@@ -1,4 +1,5 @@
-import { Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { join } from 'node:path'
+import { app, Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 import { APP_NAME } from '../core/brand'
 
 /** Every command id here is handled in app/state/commands.ts. Ids double as keys for menu state. */
@@ -59,6 +60,7 @@ const MENUS: Record<string, Item[]> = {
     ['Previous set', 'view.ghostPrev'],
     ['Next set', 'view.ghostNext'],
     'line',
+    ['Count sheet', 'view.countSheet', 'CmdOrCtrl+Shift+C'],
     ['Rehearsal mode', 'view.rehearsal', 'CmdOrCtrl+Shift+R'],
   ],
 }
@@ -118,7 +120,7 @@ export function buildMenu(send: (command: string) => void, isDev: boolean): void
       { role: 'windowMenu' },
       {
         label: 'Help',
-        submenu: [cmd('Learn the basics', 'help.tour'), cmd('Keyboard shortcuts', 'help.keys', 'CmdOrCtrl+/'), cmd('Open the sample show', 'help.sample'), ...(process.platform === 'darwin' ? [] : [{ role: 'about' } as const])],
+        submenu: [cmd('Learn the basics', 'help.tour'), cmd('Keyboard shortcuts', 'help.keys', 'CmdOrCtrl+/'), cmd('Open the sample show', 'help.sample'), { type: 'separator' }, { label: 'Licences', click: () => void shell.openPath(join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'THIRD-PARTY.txt')) }, ...(process.platform === 'darwin' ? [] : [{ role: 'about' } as const])],
       },
     ]),
   )

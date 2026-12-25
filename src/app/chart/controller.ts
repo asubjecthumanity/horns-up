@@ -589,7 +589,7 @@ export class ChartController {
     const form = raw.kind === 'freehand' ? { ...raw, points: thin(smoothPath(thin(raw.points, 1.2), false, 6), 0.02) } : raw
     // The easiest walk is judged from where people actually come from.
     const from = s.show.sets[i - 1]?.positions ?? s.show.sets[i]!.positions
-    const seated = seatOnForm(form, s.selection, from, form.kind === 'block' ? 'smooth' : 'fair')
+    const seated = seatOnForm(form, s.selection, from, 'easy')
     this.draft = null
     s.apply(`Draw ${form.kind}`, (show) => ops.addForm(show, i, seated))
     s.setUi({ tool: 'select', selectedFormId: seated.id, panel: 'set' })

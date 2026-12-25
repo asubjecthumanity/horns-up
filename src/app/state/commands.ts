@@ -143,7 +143,7 @@ export const COMMANDS: Record<string, () => void> = {
     if (s.setIndex === 0) return s.toast('The opening set has no move into it. Go to a later set.')
     const ids = s.selection.length > 1 ? s.selection : s.show.performers.map((p) => p.id)
     const before = s.show
-    s.apply('Find the shortest paths', (show) => reassignSet(show, s.setIndex, ids, { mode: 'fair', withinSections: true }))
+    s.apply('Find the shortest paths', (show) => reassignSet(show, s.setIndex, ids, { mode: 'easy', withinSections: true }))
     get().toast(get().show === before ? 'Everyone already has the shortest path.' : 'Reassigned within each section. The picture is unchanged.', 'good')
   },
   'arrange.releaseForm': () => {
@@ -162,6 +162,7 @@ export const COMMANDS: Record<string, () => void> = {
   'view.paths': () => get().setOverlay({ paths: !get().overlays.paths }),
   'view.ghostPrev': () => get().setOverlay({ ghostPrev: !get().overlays.ghostPrev }),
   'view.ghostNext': () => get().setOverlay({ ghostNext: !get().overlays.ghostNext }),
+  'view.countSheet': () => openDialog('countSheet'),
   'view.rehearsal': () => openDialog('rehearsal'),
 
   'play.toggle': () => {

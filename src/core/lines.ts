@@ -14,6 +14,8 @@ export type Place =
   /** Nobody lines up with them. `nearest` is the distance to the closest person. */
   | { kind: 'apart'; nearest: number }
 
+export type SectionOf = (id: PerformerId) => Id | undefined
+
 /** Beyond this, neighbours only count as a line when they share a section: a wide guard line behind a tight band. */
 const CLOSE = 5.2
 const FAR = 16
@@ -26,12 +28,42 @@ const angleBetween = (ax: number, ay: number, bx: number, by: number): number =>
   return m < 1e-9 ? 0 : (Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / m))) * 180) / Math.PI
 }
 
+type Near = Map<PerformerId, { o: PerformerId; d: number }[]>
+const nearCache = new WeakMap<Picture['positions'], { forms: Form[]; near: Near; loose: PerformerId[] }>()
+
+/** Neighbours within reach, nearest first, among people who are not riding on a living form. */
+function neighbours(pic: Picture): { near: Near; loose: PerformerId[] } {
+  const hit = nearCache.get(pic.positions)
+  if (hit && hit.forms === pic.forms) return hit
+  const riding = new Set<PerformerId>()
+  for (const f of pic.forms) for (const s of f.slots) if (s) riding.add(s)
+  const loose = Object.keys(pic.positions).filter((id) => !riding.has(id))
+  const near: Near = new Map(loose.map((id) => [id, []]))
+  for (let i = 0; i < loose.length; i++) {
+    const a = pic.positions[loose[i]!]!
+    for (let j = i + 1; j < loose.length; j++) {
+      const b = pic.positions[loose[j]!]!
+      const dx = b.x - a.x
+      const dy = b.y - a.y
+      if (dx > FAR || dx < -FAR || dy > FAR || dy < -FAR) continue
+      const d = Math.hypot(dx, dy)
+      if (d > FAR || d < 0.4) continue
+      near.get(loose[i]!)!.push({ o: loose[j]!, d })
+      near.get(loose[j]!)!.push({ o: loose[i]!, d })
+    }
+  }
+  for (const list of near.values()) list.sort((a, b) => a.d - b.d)
+  const made = { forms: pic.forms, near, loose }
+  nearCache.set(pic.positions, made)
+  return made
+}
+
 interface Axis { ids: PerformerId[]; at: number; closed: boolean; gap: number; dir: Pt; cost: number }
 
 /** Follows a line outward from `from` through `to`, as long as the interval and direction hold. */
-function follow(pos: Record<PerformerId, Pt>, pool: PerformerId[], from: PerformerId, to: PerformerId, section: (id: PerformerId) => Id | undefined): { ids: PerformerId[]; closed: boolean } {
+function follow(pos: Record<PerformerId, Pt>, near: Near, from: PerformerId, to: PerformerId, section: SectionOf, taken: PerformerId[] = []): { ids: PerformerId[]; closed: boolean } {
   const out = [to]
-  const used = new Set([from, to])
+  const used = new Set([from, to, ...taken])
   let prev = from
   let cur = to
   let gap = dist(pos[from]!, pos[to]!)
@@ -40,11 +72,10 @@ function follow(pos: Record<PerformerId, Pt>, pool: PerformerId[], from: Perform
     const c = pos[cur]!
     let best: PerformerId | null = null
     let bestCost = Infinity
-    for (const id of pool) {
-      if (id === cur || id === prev || (used.has(id) && id !== from)) continue
+    for (const { o: id, d } of near.get(cur)!) {
+      if (d > gap * 1.32) break
+      if (d < gap * 0.72 || id === prev || (used.has(id) && id !== from)) continue
       const q = pos[id]!
-      const d = Math.hypot(q.x - c.x, q.y - c.y)
-      if (d < gap * 0.72 || d > gap * 1.32) continue
       if (d > CLOSE && section(id) !== section(cur)) continue
       const turn = angleBetween(c.x - p.x, c.y - p.y, q.x - c.x, q.y - c.y)
       if (turn > MAX_TURN) continue
@@ -64,14 +95,9 @@ function follow(pos: Record<PerformerId, Pt>, pool: PerformerId[], from: Perform
   }
 }
 
-function axesThrough(pos: Record<PerformerId, Pt>, pool: PerformerId[], id: PerformerId, section: (id: PerformerId) => Id | undefined): Axis[] {
+function axesThrough(pos: Record<PerformerId, Pt>, all: Near, id: PerformerId, section: SectionOf): Axis[] {
   const p = pos[id]!
-  const near = pool
-    .filter((o) => o !== id)
-    .map((o) => ({ o, d: dist(p, pos[o]!) }))
-    .filter(({ o, d }) => d > 0.4 && d <= FAR && (d <= CLOSE || section(o) === section(id)))
-    .sort((a, b) => a.d - b.d)
-    .slice(0, 12)
+  const near = (all.get(id) ?? []).filter(({ o, d }) => d <= CLOSE || section(o) === section(id)).slice(0, 12)
   const axes: Axis[] = []
   const v = (o: PerformerId): Pt => ({ x: pos[o]!.x - p.x, y: pos[o]!.y - p.y })
   for (let i = 0; i < near.length; i++)
@@ -89,11 +115,10 @@ function axesThrough(pos: Record<PerformerId, Pt>, pool: PerformerId[], id: Perf
   axes.sort((a, b) => a.cost - b.cost)
   const out: Axis[] = []
   for (const axis of axes.slice(0, 6)) {
-    const right = follow(pos, pool, id, axis.ids[2]!, section)
+    const right = follow(pos, all, id, axis.ids[2]!, section)
     if (right.closed) out.push({ ...axis, ids: [id, ...right.ids], at: 0, closed: true })
     else {
-      const taken = new Set(right.ids)
-      const left = follow(pos, pool.filter((o) => !taken.has(o)), id, axis.ids[0]!, section)
+      const left = follow(pos, all, id, axis.ids[0]!, section, right.ids)
       out.push({ ...axis, ids: [...left.ids.reverse(), id, ...right.ids], at: left.ids.length })
     }
   }
@@ -101,23 +126,19 @@ function axesThrough(pos: Record<PerformerId, Pt>, pool: PerformerId[], id: Perf
   for (const { o, d } of near.slice(0, 8)) {
     const dir = v(o)
     if (out.some((a) => Math.min(angleBetween(a.dir.x, a.dir.y, dir.x, dir.y), angleBetween(-a.dir.x, -a.dir.y, dir.x, dir.y)) < 40)) continue
-    const run = follow(pos, pool, id, o, section)
+    const run = follow(pos, all, id, o, section)
     if (run.ids.length < 2) continue
     out.push({ ids: [id, ...run.ids], at: 0, closed: run.closed, gap: d, dir, cost: d * (run.ids.length > 2 ? 1.05 : 1.25) })
   }
   return out.sort((a, b) => a.cost - b.cost)
 }
 
-export type SectionOf = (id: PerformerId) => Id | undefined
-
 export function placeOf(pic: Picture, id: PerformerId, section: SectionOf): Place {
   const form = pic.forms.find((f) => f.slots.includes(id))
   if (form) return placeOnForm(pic, form, id)
   const pos = pic.positions
-  const riding = new Set<PerformerId>()
-  for (const f of pic.forms) for (const s of f.slots) if (s) riding.add(s)
-  const pool = Object.keys(pos).filter((o) => !riding.has(o))
-  const axes = axesThrough(pos, pool, id, section)
+  const { near, loose } = neighbours(pic)
+  const axes = axesThrough(pos, near, id, section)
   const first = axes[0]
   if (!first) return { kind: 'apart', nearest: nearestTo(pic, id) }
   const p = pos[id]!
@@ -127,7 +148,7 @@ export function placeOf(pic: Picture, id: PerformerId, section: SectionOf): Plac
     for (const u of beside(a))
       for (const w of beside(b)) {
         const corner = { x: p.x + u.x + w.x, y: p.y + u.y + w.y }
-        if (pool.some((o) => dist(pos[o]!, corner) < slack)) return true
+        if (loose.some((o) => dist(pos[o]!, corner) < slack)) return true
       }
     return false
   }
