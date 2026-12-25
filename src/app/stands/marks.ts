@@ -94,8 +94,8 @@ export class Marks {
     this.add(x + dx * (half - 0.08), y, z + dz * (half - 0.08), half, 0.42, Math.atan2(dx, dz), KIND.fan, BLACK, dark)
   }
 
-  dot(x: number, y: number, z: number, color: Color): void {
-    this.add(x, y, z, 0.46, 0.46, 0, KIND.dot, color, 0.92)
+  dot(x: number, y: number, z: number, color: Color, size: number): void {
+    this.add(x, y, z, size, size, 0, KIND.dot, color, 0.92)
   }
 
   ring(x: number, y: number, z: number, color: Color, size: number): void {

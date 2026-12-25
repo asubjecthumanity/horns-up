@@ -170,10 +170,13 @@ export class Poser {
         tilt: tilt(1 + u, swingStride, lerp(one.back[i]!, next.back[i]!, u)),
       }
 
-      // The hips ride at the height the longest reach allows, and glide: a band does not bounce.
-      const open = lerp(gap(now, one, i), gap(next, now, i), u) / 2
+      // At the widest part of the stride the hips drop to what both legs can reach; in between they rise over the
+      // straight leg, but not all the way, because a band glides instead of bouncing.
+      const open = Math.min(RUN * s, lerp(gap(now, one, i), gap(next, now, i), u) / 2)
       const reach = Math.sqrt(Math.max(0.09, (LEG * s * 0.997) ** 2 - open * open))
-      const hipY = Math.min(BODY.hipY * s - 0.004, reach + (BODY.ankleY + Math.min(0.03, open * 0.09)) * s)
+      const under = Math.min(open, Math.hypot(down.x - x, down.z - z))
+      const over = Math.sqrt((LEG * s * 0.999) ** 2 - under * under)
+      const hipY = Math.min(BODY.hipY * s - 0.0006, lerp(reach, over, 0.78) + (BODY.ankleY + Math.min(0.03, under * 0.09)) * s)
       const twist = (wrap(down.yaw - facing) + wrap(swing.yaw - facing)) / 2
       const hipYaw = facing + twist * 0.55
       setTurn(data, base + BONE.hips * 12, hipYaw, s, x, floor + hipY - BODY.hipY * s, z)
@@ -191,6 +194,8 @@ export class Poser {
       setLean(HEAD, facing + person.turn * 2, lean * 0.4, s, neckX, floor + hipY + (BODY.neckY - BODY.hipY) * s, neckZ, BODY.neckY)
       data.set(HEAD, base + BONE.head * 12)
 
+      keepUnder(down, x, z, RUN * s)
+      keepUnder(swing, x, z, RUN * s)
       leg(data, base, 1, leftDown ? down : swing, hipYaw, x, floor + hipY, z, floor, s)
       leg(data, base, -1, leftDown ? swing : down, hipYaw, x, floor + hipY, z, floor, s)
 
@@ -202,6 +207,18 @@ export class Poser {
 }
 
 const HEAD = new Float64Array(12)
+
+/** Past this reach people run: the feet stay under them and leave the ground instead of doing the splits. */
+const RUN = 0.41
+function keepUnder(foot: Foot, x: number, z: number, reach: number): void {
+  const [dx, dz] = [foot.x - x, foot.z - z]
+  const d = Math.hypot(dx, dz)
+  if (d <= reach) return
+  foot.x = x + (dx / d) * reach
+  foot.z = z + (dz / d) * reach
+  foot.lift += Math.min(0.16, (d - reach) * 0.45)
+}
+
 const gap = (a: Landing, b: Landing, i: number): number => Math.hypot(a.x[i]! - b.x[i]!, a.z[i]! - b.z[i]!)
 
 function tilt(phase: number, stride: number, back: number): number {

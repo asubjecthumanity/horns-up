@@ -26,19 +26,24 @@ export function lookingFrom(eye: Vector3, target: Vector3, fov: number): CameraP
   return { target: target.clone(), distance, around: Math.atan2(d.x, d.z), above: Math.asin(d.y / distance), fov }
 }
 
-/** The ground the drill covers over the whole show, so a camera chosen once stays right to the last set. */
-export function covered(show: Show, venue: Venue): Vector3[] {
+const reachCache = new WeakMap<Show['sets'], Vector3[]>()
+
+/**
+ * Head and foot of everyone in every set, so a camera framed once stays right to the last picture. People parked off
+ * the field do not count.
+ */
+function everyone(show: Show, venue: Venue): Vector3[] {
+  const known = reachCache.get(show.sets)
+  if (known) return known
   const { halfWidth, halfDepth } = venue.plan
-  let [x0, x1, z0, z1] = [-halfWidth * 0.5, halfWidth * 0.5, -halfDepth * 0.45, halfDepth * 0.55]
+  const out: Vector3[] = []
+  for (const x of [-0.42, 0.42]) for (const z of [-0.5, 0.5]) out.push(new Vector3(x * halfWidth, 0, z * halfDepth))
   for (const set of show.sets) for (const p of Object.values(set.positions)) {
-    const x = Math.max(-halfWidth * 1.1, Math.min(halfWidth * 1.1, p.x * STEP_METERS))
-    const z = Math.max(-halfDepth * 1.1, Math.min(halfDepth * 1.1, halfDepth - p.y * STEP_METERS))
-    x0 = Math.min(x0, x)
-    x1 = Math.max(x1, x)
-    z0 = Math.min(z0, z)
-    z1 = Math.max(z1, z)
+    const [x, z] = [p.x * STEP_METERS, halfDepth - p.y * STEP_METERS]
+    if (Math.abs(x) <= halfWidth && Math.abs(z) <= halfDepth) out.push(new Vector3(x, 0, z), new Vector3(x, 2.1, z))
   }
-  return [x0, x1].flatMap((x) => [z0, z1].flatMap((z) => [new Vector3(x, 0, z), new Vector3(x, 2.1, z)]))
+  reachCache.set(show.sets, out)
+  return out
 }
 
 const RAD = Math.PI / 180
@@ -62,25 +67,30 @@ function spread(eye: Vector3, target: Vector3, points: Vector3[]): { across: num
 
 export function presetPose(preset: Exclude<CameraPreset, 'performer' | 'free'>, show: Show, venue: Venue, aspect: number): CameraPose {
   const { spots, plan } = venue
-  const points = covered(show, venue)
-  const fit = (eye: Vector3, target: Vector3, least: number, most: number): number => {
-    const s = spread(eye, target, points)
-    const half = Math.max(s.across / aspect, s.up, s.down) * 1.05
-    return Math.max(least, Math.min(most, (2 * Math.atan(half)) / RAD))
-  }
   if (preset === 'top') {
     const fov = 28
     const half = Math.max(plan.halfDepth * 1.12, (plan.halfWidth * 1.08) / aspect)
     return { target: new Vector3(0, 0, 0), distance: half / Math.tan((fov / 2) * RAD), around: 0, above: Math.PI / 2 - 0.0005, fov }
   }
   if (preset === 'box') {
-    // Aim a little in front of the middle so the near and far edges of the band sit evenly in the picture.
-    const target = new Vector3(0, 0, plan.halfDepth * 0.16)
-    return lookingFrom(spots.box, target, fit(spots.box, target, 20, 58))
+    const points = everyone(show, venue)
+    // Centre the picture on the band from front rank to back, then open the lens until everybody fits.
+    let aim = new Vector3(0, 0, 0)
+    let s = spread(spots.box, aim, points)
+    for (let i = 0; i < 3; i++) {
+      const tilt = Math.asin(spots.box.y / spots.box.distanceTo(aim)) + (Math.atan(s.down) - Math.atan(s.up)) / 2
+      aim = new Vector3(0, 0, spots.box.z - spots.box.y / Math.tan(tilt))
+      s = spread(spots.box, aim, points)
+    }
+    const half = Math.max(s.across / aspect, s.up * 1.3, s.down * 1.3) * 1.09
+    const fov = Math.max(14, Math.min(60, (2 * Math.atan(half)) / RAD))
+    // The band sits a little low in the frame: more sky and lights, less empty track.
+    const tilt = Math.max(0.05, Math.asin(spots.box.y / spots.box.distanceTo(aim)) - fov * RAD * 0.075)
+    return lookingFrom(spots.box, new Vector3(0, 0, spots.box.z - spots.box.y / Math.tan(tilt)), fov)
   }
   if (preset === 'director') return lookingFrom(spots.director, new Vector3(0, 0.75, -plan.halfDepth * 0.25), Math.max(40, Math.min(68, 66 / Math.max(1, aspect / 1.4))))
-  if (preset === 'front') return lookingFrom(spots.frontRow, new Vector3(0, 1.2, -plan.halfDepth * 0.1), Math.max(34, Math.min(60, 62 / aspect)))
-  return lookingFrom(spots.sideline, new Vector3(plan.halfWidth * 0.12, 1.25, 0), Math.max(34, Math.min(58, 58 / aspect)))
+  if (preset === 'front') return lookingFrom(spots.frontRow, new Vector3(0, 1.5, 0), Math.max(26, Math.min(60, 50 / aspect)))
+  return lookingFrom(spots.sideline, new Vector3(plan.halfWidth * 0.02, 1.7, 0), Math.max(30, Math.min(58, 54 / aspect)))
 }
 
 export function blend(a: CameraPose, b: CameraPose, t: number): CameraPose {

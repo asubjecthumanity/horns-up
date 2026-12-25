@@ -1,0 +1,40 @@
+.stands { position: absolute; inset: 0; container-type: inline-size; background: var(--sunk); }
+.stands-field { position: absolute; inset: 0; cursor: grab; touch-action: none; outline-offset: -3px; }
+.stands-field:active { cursor: grabbing; }
+.stands-canvas { display: block; width: 100%; height: 100%; }
+
+.stands-bar {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 24px);
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--panel);
+}
+.stands-bar .segmented { margin-right: var(--s1); }
+@container (max-width: 660px) {
+  .stands-bar .segmented button { padding: 0 6px; font-size: var(--t-xs); }
+}
+
+.stands-who {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--panel);
+  font-size: var(--t-s);
+  pointer-events: none;
+}
+
+.stands-failed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--s3); padding: var(--s5); text-align: center; background: var(--ground); }
+.stands-failed h2 { margin: 0; font-size: var(--t-l); }
+.stands-failed p { max-width: 46ch; margin: 0; color: var(--ink-2); }

@@ -12,9 +12,12 @@ export interface Ring {
   n?: number
   /** How far this ring has gone over to the second bone, 0 to 1. */
   w?: number
-  /** Left out of the far-away version. */
+  /** Left out of the simpler versions. */
   extra?: boolean
 }
+
+/** How close something is meant to be seen from. */
+export type Detail = 'near' | 'mid' | 'far'
 
 const TAU = Math.PI * 2
 const squircle = (v: number, n: number): number => Math.sign(v) * Math.abs(v) ** (2 / n)
@@ -33,7 +36,12 @@ export class Sculptor {
   private slot = 0
   private bones: [number, number] = [0, 0]
 
-  constructor(readonly fine: boolean) {}
+  /** Small extras are only worth drawing up close. */
+  readonly fine: boolean
+
+  constructor(readonly detail: Detail) {
+    this.fine = detail === 'near'
+  }
 
   paint(slot: number): this {
     this.slot = slot
@@ -53,7 +61,8 @@ export class Sculptor {
 
   /** Sides of a round thing: fewer when it will only be seen from far away. */
   sides(fine: number): number {
-    return this.fine ? fine : Math.max(4, Math.round(fine * 0.45))
+    if (this.fine) return fine
+    return this.detail === 'mid' ? Math.max(4, Math.round(fine * 0.45)) : Math.max(fine > 9 ? 4 : 3, Math.round(fine * 0.3))
   }
 
   /**
@@ -184,7 +193,7 @@ export class Sculptor {
   }
 
   ball(x: number, y: number, z: number, rx: number, ry = rx, rz = rx, fineSides = 12): this {
-    const steps = this.fine ? 8 : 4
+    const steps = { near: 8, mid: 4, far: 3 }[this.detail]
     const rings: Ring[] = []
     for (let i = 0; i <= steps; i++) {
       const a = (i / steps) * Math.PI

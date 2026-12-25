@@ -10,8 +10,10 @@ import { Sculptor } from './mesh'
 import { cloth } from './paint'
 import type { Light, Mood, Spots, Venue } from './venue'
 
-const C = { wall: 0, pad: 1, truss: 2, seat: 3, step: 4, rail: 5, backboard: 6, rim: 7 }
+const C = { wall: 0, pad: 1, truss: 2, seat: 3, step: 4, rail: 5, backboard: 6, rim: 7, banner: 8, bannerTrim: 9 }
 const COLORS = ['#b9b6ae', '#3a4552', '#4d5257', '#7b6a55', '#6f6a62', '#8f9498', '#e9ecee', '#d2602a'].map((c) => new Color(c))
+
+const DUST = new Color('#5b5a58')
 
 interface Hall { halfX: number; front: number; back: number; height: number }
 
@@ -21,7 +23,7 @@ function paintFloor(show: Show, plan: Plan, hall: Hall, maxSize: number): Offscr
   const scale = Math.min(maxSize, 4096) / wide
   const canvas = new OffscreenCanvas(Math.round(wide * scale), Math.round(deep * scale))
   const g = canvas.getContext('2d', { alpha: false })!
-  g.fillStyle = '#bf8d55'
+  g.fillStyle = '#a88a62'
   g.fillRect(0, 0, canvas.width, canvas.height)
   g.setTransform(scale, 0, 0, scale, canvas.width / 2, hall.back * scale)
   let seed = 3
@@ -32,7 +34,7 @@ function paintFloor(show: Show, plan: Plan, hall: Hall, maxSize: number): Offscr
     while (x < hall.halfX) {
       const length = 1 + random() * 2.2
       const l = 0.5 + (random() - 0.5) * 0.09
-      g.fillStyle = `hsl(${30 + random() * 5} 46% ${l * 100}%)`
+      g.fillStyle = `hsl(${32 + random() * 5} 31% ${l * 104}%)`
       g.fillRect(x, y, length - 0.008, board - 0.006)
       x += length
     }
@@ -108,12 +110,12 @@ export class Gym implements Venue {
     art.anisotropy = renderer.capabilities.getMaxAnisotropy()
     this.floor = new Mesh(
       new PlaneGeometry(hall.halfX * 2, hall.front + hall.back).rotateX(-Math.PI / 2).translate(0, 0, (hall.front - hall.back) / 2),
-      new MeshStandardMaterial({ map: art, roughness: 0.42, metalness: 0 }),
+      new MeshStandardMaterial({ map: art, roughness: 0.55, metalness: 0 }),
     )
     this.floor.receiveShadow = true
     this.floor.renderOrder = 1
 
-    const s = new Sculptor(true)
+    const s = new Sculptor('near')
     const deep = hall.front + hall.back
     const mid = (hall.front - hall.back) / 2
     // Walls face inward: thin slabs just outside the floor.
@@ -152,13 +154,20 @@ export class Gym implements Venue {
       s.paint(C.rim).tube([[x - e * 0.15, 6.2, -0.22], [x - e * 0.6, 6.2, -0.2], [x - e * 0.62, 6.2, 0.2], [x - e * 0.15, 6.2, 0.22]], 0.02, 8)
       s.paint(C.truss).tube([[x + e * 0.05, 6.6, 0], [x + e * 1.4, hall.height - 1.4, 0]], 0.07, 8)
     }
-    this.frame = new Mesh(s.finishColored(COLORS), new MeshLambertMaterial({ vertexColors: true }))
+    // Banners from past seasons, high on the far wall.
+    for (let i = 0; i < 9; i++) {
+      const x = (i - 4) * Math.min(3.4, (hall.halfX * 2 - 6) / 9)
+      s.paint(i % 3 === 1 ? C.bannerTrim : C.banner).box(1.5, 2.3, 0.03, x, hall.height - 5.4, -hall.back + 0.1)
+      s.paint(i % 3 === 1 ? C.banner : C.bannerTrim).box(1.5, 0.16, 0.04, x, hall.height - 6.35, -hall.back + 0.1).box(0.9, 0.5, 0.04, x, hall.height - 5.1, -hall.back + 0.1)
+    }
+    const cloths = [show.uniform.jacket, show.uniform.accent].map((c) => cloth(c).lerp(DUST, 0.35))
+    this.frame = new Mesh(s.finishColored([...COLORS, ...cloths]), new MeshLambertMaterial({ vertexColors: true }))
     this.frame.receiveShadow = true
 
-    const l = new Sculptor(true)
+    const l = new Sculptor('near')
     for (let z = -hall.back + 4.8; z < hall.front - 2; z += 4.6) for (let x = -hall.halfX + 5; x <= hall.halfX - 4; x += (hall.halfX * 2 - 10) / 5) l.box(1.5, 0.08, 0.5, x, hall.height - 1.75, z)
     this.lamps = new Mesh(l.finish(), new MeshBasicMaterial({ fog: false }))
-    const w = new Sculptor(true)
+    const w = new Sculptor('near')
     for (let x = -hall.halfX + 3; x < hall.halfX - 3; x += 5.2) w.box(4.2, 1.5, 0.1, x + 1.6, hall.height - 3.1, -hall.back + 0.03)
     this.windows = new Mesh(w.finish(), new MeshBasicMaterial({ fog: false }))
 
@@ -170,7 +179,8 @@ export class Gym implements Venue {
       box: new Vector3(0, top + 4.4, hall.front - 1.1),
       frontRow: new Vector3(-3.2, 1.6, seatFrom + 0.4),
       sideline: new Vector3(-plan.halfWidth * 0.8, 1.7, plan.halfDepth + 2.4),
-      director: new Vector3(0, 1.75, plan.halfDepth + 1.5),
+      // Up a stepladder, to see over the drum major.
+      director: new Vector3(0, 3.5, plan.halfDepth + 3),
     }
   }
 
@@ -183,8 +193,8 @@ export class Gym implements Venue {
     const night = mood === 'night'
     this.lamps.material.color.set(night ? '#fff4e2' : '#eef2f4').multiplyScalar(night ? 3.2 : 1.3)
     this.windows.material.color.set(night ? '#0d1420' : '#e9f2fa').multiplyScalar(night ? 1 : 2.1)
-    this.frame.material.color.setScalar(night ? 0.42 : 0.95)
-    this.crowd.setBrightness(night ? 0.3 : 0.75)
+    this.frame.material.color.setScalar(night ? 0.36 : 0.95)
+    this.crowd.set(night ? 0.14 : 0.7, night ? 1 : 0.1)
     return {
       key: { from: new Vector3(-0.32, 1, 0.5), color: night ? '#fff0dc' : '#fffaf0', power: night ? 2.7 : 1.9, softness: 4 },
       fills: night
@@ -197,7 +207,7 @@ export class Gym implements Venue {
       background: '#0c0d10',
       fans: [{ x: -0.4, z: -0.3, length: 0.75, dark: 0.2 }, { x: 0.1, z: 0.6, length: 0.7, dark: 0.14 }],
       contact: 0.5,
-      silkGlow: 0.1,
+      silkGlow: 0.26,
     }
   }
 

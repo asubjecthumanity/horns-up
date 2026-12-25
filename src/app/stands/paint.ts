@@ -13,7 +13,7 @@ export const PAINTS = 25
 /** Roughness and metalness for each paint, in PAINT order. */
 export const FINISH: [number, number][] = [
   [0.78, 0], [0.55, 0.1], [0.82, 0], [0.4, 0], [0.8, 0], [0.62, 0], [0.7, 0], [0.6, 0], [0.95, 0],
-  [0.24, 1], [0.2, 1], [0.38, 0], [0.3, 0], [0.55, 0], [0.85, 0], [0.35, 0.6],
+  [0.2, 1], [0.18, 1], [0.38, 0], [0.3, 0], [0.55, 0], [0.85, 0], [0.35, 0.6],
   [0.72, 0], [0.8, 0], [0.45, 0], [0.7, 0], [0.75, 0], [0.55, 0.1], [0.8, 0], [0.35, 0.2], [0.28, 1],
 ]
 
@@ -48,7 +48,7 @@ export function paintsFor(u: Uniform): Color[] {
   set(PAINT.hair, new Color('#ffffff'))
   set(PAINT.hat, cloth(u.hat))
   set(PAINT.plume, cloth(u.plume, 0.018, 0.9))
-  set(PAINT.brass, new Color('#f0c368'))
+  set(PAINT.brass, new Color('#f7c463'))
   set(PAINT.silver, new Color('#dfe3e8'))
   set(PAINT.wood, cloth('#191512'))
   set(PAINT.shell, cloth('#eceeee'))
@@ -63,7 +63,7 @@ export function paintsFor(u: Uniform): Color[] {
   set(PAINT.leadTrim, jacket)
   set(PAINT.leadLegs, cloth(u.trousers))
   set(PAINT.shellTrim, jacket)
-  set(PAINT.bronze, new Color('#d9a94e'))
+  set(PAINT.bronze, new Color('#dca94c'))
   return out
 }
 

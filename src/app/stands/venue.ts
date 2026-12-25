@@ -1,4 +1,4 @@
-import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, type Group, type Texture, type Vector3 } from 'three'
+import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector3, type Group, type Texture } from 'three'
 import type { Uniform } from '@core/types'
 import type { Plan } from './ground'
 
@@ -64,7 +64,7 @@ export class Sky {
         depthWrite: false,
         uniforms: {
           uLow: { value: new Color() }, uMid: { value: new Color() }, uHigh: { value: new Color() },
-          uSun: { value: null }, uSunColor: { value: new Color() }, uSunny: { value: 0 }, uStars: { value: 0 }, uClouds: { value: 0 }, uGrain: { value: grain },
+          uSun: { value: new Vector3() }, uSunColor: { value: new Color() }, uSunny: { value: 0 }, uStars: { value: 0 }, uClouds: { value: 0 }, uGrain: { value: grain },
         },
         vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: /* glsl */ `
@@ -106,7 +106,7 @@ export class Sky {
     u.uLow!.value.set(look.low)
     u.uMid!.value.set(look.mid)
     u.uHigh!.value.set(look.high)
-    u.uSun!.value = look.sun?.clone().normalize() ?? null
+    if (look.sun) u.uSun!.value.copy(look.sun).normalize()
     u.uSunny!.value = look.sun ? 1 : 0
     u.uSunColor!.value.set(look.sunColor)
     u.uStars!.value = look.stars

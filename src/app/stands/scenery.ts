@@ -1,9 +1,8 @@
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Texture, type BufferGeometry } from 'three'
 import type { Media, PropDef, Show } from '@core/types'
 import { STEP_METERS } from '@core/geometry'
-import type { Compiled } from '@core/motion'
+import { propAt, type Compiled } from '@core/motion'
 import { setIndexAt } from '@core/motion'
-import { propAt } from '@app/chart/draw'
 import { cloth } from './paint'
 
 interface Piece { def: PropDef; group: Group; x: number; z: number; angle: number; shown: boolean }

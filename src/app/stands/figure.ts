@@ -39,16 +39,17 @@ export function buildBody(s: Sculptor, wear: Wear, hat: Hat): void {
   s.paint(c.legs).on(BONE.hips).loft([
     { y: 0.8, rx: 0.06, rz: 0.06 },
     { y: 0.83, rx: 0.13, rz: 0.1, n: 2.3 },
-    { y: 0.9, rx: 0.163, rz: 0.117, n: 2.4 },
-    { y: 1.0, rx: 0.15, rz: 0.106, n: 2.3 },
+    { y: 0.88, rx: 0.15, rz: 0.108, n: 2.4 },
+    { y: 0.94, rx: 0.138, rz: 0.096, n: 2.3 },
+    { y: 1.0, rx: 0.118, rz: 0.082, n: 2.3 },
   ], 16)
 
   s.paint(c.top).on(BONE.hips, BONE.chest)
   if (guard) {
     s.loft([
-      { y: 0.86, rx: 0.176, rz: 0.13, n: 2.2, w: 0.1 },
-      { y: 0.93, rx: 0.163, rz: 0.118, n: 2.2, w: 0.35 },
-      { y: 1.02, rx: 0.14, rz: 0.101, w: 0.75 },
+      { y: 0.955, rx: 0.158, rz: 0.115, n: 2.3, w: 0.4 },
+      { y: 0.965, rx: 0.161, rz: 0.118, n: 2.3, w: 0.45 },
+      { y: 1.03, rx: 0.14, rz: 0.102, w: 0.78 },
       { y: 1.09, rx: 0.13, rz: 0.095, w: 1 },
       { y: 1.19, rx: 0.144, rz: 0.106, w: 1, extra: true },
       { y: 1.28, rx: 0.16, rz: 0.116, z: 0.004, w: 1 },
@@ -59,9 +60,9 @@ export function buildBody(s: Sculptor, wear: Wear, hat: Hat): void {
     ], 18)
   } else {
     s.loft([
-      { y: 0.885, rx: 0.166, rz: 0.12, n: 2.4, w: 0.15 },
-      { y: 0.9, rx: 0.174, rz: 0.128, n: 2.4, w: 0.2 },
-      { y: 0.96, rx: 0.168, rz: 0.122, n: 2.3, w: 0.45, extra: true },
+      { y: 0.885, rx: 0.17, rz: 0.126, n: 2.4, w: 0.12 },
+      { y: 0.895, rx: 0.187, rz: 0.142, n: 2.4, w: 0.15 },
+      { y: 0.96, rx: 0.172, rz: 0.127, n: 2.3, w: 0.45, extra: true },
       { y: 1.04, rx: 0.154, rz: 0.111, n: 2.2, w: 0.8 },
       { y: 1.1, rx: 0.149, rz: 0.108, n: 2.2, w: 1 },
       { y: 1.2, rx: 0.164, rz: 0.118, n: 2.2, w: 1, extra: true },
@@ -108,8 +109,8 @@ function legs(s: Sculptor, cloth: number, shoe: number, slim: number): void {
     ], 12)
     s.on(thigh, BONE.hips).loft([
       r(0.78, 0.088, 0.097, 0),
-      r(0.88, 0.092, 0.104, 0.3),
-      r(0.97, 0.082, 0.098, 0.8),
+      r(0.87, 0.087, 0.104, 0.35),
+      r(0.94, 0.058, 0.085, 0.85),
     ], 12)
     s.paint(shoe).on(foot).loft([
       { y: 0, x, z: 0.058, rx: 0.044, rz: 0.13, n: 2.5 },
@@ -162,9 +163,9 @@ function arm(s: Sculptor, side: number, c: (typeof WEAR)[Wear], guard: boolean):
   // A relaxed closed hand reads better from the stands than five fingers do.
   s.paint(c.hand).on(fore).loft([
     { y: 0.808, x, z: 0.012, rx: 0, rz: 0 },
-    { y: 0.814, x, z: 0.012, rx: 0.018, rz: 0.026 },
-    { y: 0.84, x, z: 0.01, rx: 0.025, rz: 0.038 },
-    { y: 0.872, x, z: 0.004, rx: 0.026, rz: 0.04 },
+    { y: 0.814, x, z: 0.012, rx: 0.016, rz: 0.024 },
+    { y: 0.84, x, z: 0.01, rx: 0.022, rz: 0.034 },
+    { y: 0.872, x, z: 0.004, rx: 0.023, rz: 0.036 },
     { y: 0.905, x, rx: 0.022, rz: 0.029, extra: true },
     { y: 0.935, x, rx: 0.024, rz: 0.027 },
   ], 10)

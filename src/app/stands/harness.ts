@@ -20,7 +20,26 @@ const MIX: [string, number][] = [
   ['Snare', 5], ['Tenors', 2], ['Bass drum', 4], ['Cymbals', 3], ['Color guard', 12], ['Drum major', 1],
 ]
 
+/** One of everything, side by side. */
+function lineup(): Show {
+  let show = newShow({ title: 'Lineup', ensemble: 'Lakeview' })
+  show = { ...show, uniform: { ...show.uniform, hatStyle: (query.get('hat') ?? 'shako') as Uniform['hatStyle'] } }
+  const kinds: Equipment[] = ['flute', 'clarinet', 'sax', 'trumpet', 'mellophone', 'trombone', 'baritone', 'tuba', 'sousaphone', 'snare', 'tenors', 'bass', 'cymbals', 'flag', 'rifle', 'sabre', 'mace', 'none']
+  kinds.forEach((equipment, i) => {
+    const family = i > 12 && i < 16 ? 'guard' : i === 16 ? 'lead' : 'other'
+    show = ops.addSection(show, { name: equipment, code: 'X', family, color: '#c8362b', symbol: 'circle', equipment })
+    show = ops.addPerformers(show, show.sections.at(-1)!.id, 1, { x: (i % 9) * 3 - 12, y: 30 + Math.floor(i / 9) * 8 }).show
+  })
+  show = ops.addSet(show, 0, 16)
+  const all = show.performers.map((p) => p.id)
+  show = ops.transformSelection(show, 1, all, (p) => ({ x: p.x, y: p.y - 14 }))
+  if (query.get('back')) show = ops.setFacing(show, 0, all, 180, true)
+  if (query.get('slide')) show = ops.setFacing(show, 0, all, 90, true)
+  return show
+}
+
 function build(): Show {
+  if (query.get('lineup')) return lineup()
   const field = FIELD_PRESETS[fieldId]
   let show = newShow({ title: 'Harness', ensemble: 'Lakeview', field })
   show = { ...show, uniform: { ...show.uniform, hatStyle: (query.get('hat') ?? 'shako') as Uniform['hatStyle'], ...(query.get('jacket') ? { jacket: `#${query.get('jacket')}` } : {}) } }
@@ -54,19 +73,20 @@ function build(): Show {
     form(i, 'arc', [{ x: -w * flip, y: mid + 14 * k }, { x: 0, y: mid - (10 + lift) * k }, { x: w * flip, y: mid + 14 * k }], winds)
     form(i, 'arc', [{ x: -w * 0.86 * flip, y: mid + 19 * k }, { x: 0, y: mid - (4 + lift) * k }, { x: w * 0.86 * flip, y: mid + 19 * k }], reeds)
     form(i, 'line', [{ x: -w * 0.4, y: mid + 13 * k }, { x: w * 0.4, y: mid + 13 * k }], tubas)
-    form(i, 'line', [{ x: -w * 0.36, y: mid + 22 * k }, { x: w * 0.36, y: mid + 22 * k }], drums)
+    form(i, 'line', [{ x: -w * 0.68, y: mid + 23 * k }, { x: w * 0.68, y: mid + 23 * k }], drums)
     form(i, 'curve', [{ x: -w * 1.15 * flip, y: mid - 8 * k }, { x: -w * 0.4 * flip, y: mid - 18 * k }, { x: w * 0.4 * flip, y: mid - 14 * k }, { x: w * 1.15 * flip, y: mid - 20 * k }], guard)
   }
   shapes(0, 1, 0)
   show = ops.setPositions(show, 0, Object.fromEntries(of('Drum major').map((id, i) => [id, { x: i * 6, y: indoors ? 1 : -2.9 / 0.5715 }])))
 
+  show = ops.setFacing(show, 0, of('Drum major'), 180)
   show = ops.addSet(show, 0, 16)
   shapes(1, 1, -7)
   show = ops.addSet(show, 1, 16)
   const files = Math.round(Math.sqrt(winds.length + reeds.length) * 1.7)
   const gap = 2.6 * k + 0.4
   form(2, 'block', [{ x: (-(files - 1) * gap) / 2, y: mid - 14 * k }, { x: ((files - 1) * gap) / 2, y: mid - 14 * k }], [...winds, ...reeds], { files, rowGap: gap, fileGap: gap, staggered: true })
-  form(2, 'circle', [{ x: 0, y: mid + 2 }, { x: w * 1.1, y: mid + 2 }], guard)
+  form(2, 'circle', [{ x: 0, y: mid + 2 }, { x: Math.min(w * 1.1, mid - 7), y: mid + 2 }], guard)
   show = ops.addSet(show, 2, 16)
   show = ops.putMove(show, 3, { id: newId('move'), kind: 'gate', performerIds: [...winds, ...reeds], pivot: { x: 0, y: mid }, degrees: 40 })
   show = ops.addSet(show, 3, 16)
@@ -99,7 +119,7 @@ const compiled = compileShow(show)
 const buffer = new Float64Array(show.performers.length * 3)
 const go = (count: number): void => engine.setFrame(compiled.frame(count, buffer), count)
 
-engine.resize(innerWidth, innerHeight)
+engine.resize()
 engine.setMood((query.get('mood') ?? 'night') as Mood)
 engine.setShow(show, await art())
 await engine.ready()

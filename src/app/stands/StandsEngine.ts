@@ -1,5 +1,5 @@
 import {
-  BackSide, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera,
+  BackSide, Color, CylinderGeometry, DirectionalLight, Fog, FrontSide, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, PCFShadowMap, PMREMGenerator, PerspectiveCamera,
   Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer, type WebGLRenderTarget,
 } from 'three'
 import type { Media, PerformerId, Show } from '@core/types'
@@ -24,10 +24,17 @@ export interface StandsOptions {
 }
 
 const RAD = Math.PI / 180
+/** White shows on grass, tarp and wood in either light. */
+const CHOSEN = new Color('#ffffff')
+/** Milliseconds a picture may take before playback looks rough on a 60 Hz screen, and how many to average over. */
+const SMOOTH = 19.5
+const SAMPLE = 45
+const ROUGHEST = 0.75
 const GLIDE = 900
 const EYE = 1.64
-/** The far-away shape is used until a performer is this tall on screen, in pixels. */
-const DETAIL_FROM = 85
+/** How tall a performer has to be on screen, in pixels, to be drawn more carefully. */
+const NEAR_FROM = 90
+const MID_FROM = 44
 
 /** The show in 3D. Knows nothing about React or the store: hand it a show and a count and it draws. */
 export class StandsEngine {
@@ -53,7 +60,6 @@ export class StandsEngine {
   private count = 0
   private colors: Color[] = []
   private selection = new Set<number>()
-  private selectionColor = new Color('#ffffff')
   private dots = false
   private mood: Mood = 'night'
 
@@ -65,6 +71,9 @@ export class StandsEngine {
   private readonly exact: boolean
   private ticket = 0
   private size = { width: 1, height: 1, ratio: 1 }
+  /** Finest pixel ratio this computer has shown it can keep up with. */
+  private finest = 2
+  private pace = { last: 0, sum: 0, n: 0, before: 0, settled: false }
   private lost = false
 
   constructor(private canvas: HTMLCanvasElement | OffscreenCanvas, options: StandsOptions = {}) {
@@ -118,11 +127,6 @@ export class StandsEngine {
   setSelection(ids: readonly PerformerId[]): void {
     const index = this.compiled?.indexOf
     this.selection = new Set(ids.map((id) => index?.get(id) ?? -1).filter((i) => i >= 0))
-    this.invalidate()
-  }
-
-  setSelectionColor(css: string): void {
-    this.selectionColor.set(css)
     this.invalidate()
   }
 
@@ -250,19 +254,33 @@ export class StandsEngine {
     const w = width ?? (css ? el.clientWidth : el.width)
     const h = height ?? (css ? el.clientHeight : el.height)
     if (w < 1 || h < 1) return
-    const ratio = width === undefined && css ? Math.min(devicePixelRatio, 2) : 1
+    const ratio = width === undefined && css ? Math.min(devicePixelRatio, this.finest) : 1
     this.size = { width: w, height: h, ratio }
     this.renderer.setPixelRatio(ratio)
     this.renderer.setSize(w, h, false)
     this.invalidate()
   }
 
-  /** Lowers the resolution a notch. The view calls this when a laptop cannot keep up with playback. */
-  easeOff(): void {
-    if (this.size.ratio <= 1) return
-    this.size.ratio = Math.max(1, this.size.ratio - 0.25)
-    this.renderer.setPixelRatio(this.size.ratio)
-    this.invalidate()
+  /**
+   * Call on every count while the show plays. When pictures come too slowly it gives up a little sharpness at a time,
+   * and stops as soon as that does not help: then the screen itself is slow, not the drawing.
+   */
+  keepPace(now: number): void {
+    const p = this.pace
+    const took = now - p.last
+    p.last = now
+    // A long gap is a pause or a busy window, not a slow picture.
+    if (p.settled || took > 250) return
+    p.sum += took
+    if (++p.n < SAMPLE) return
+    const average = p.sum / p.n
+    p.sum = p.n = 0
+    if (average <= SMOOTH) return
+    const helped = !p.before || average < p.before * 0.94
+    p.before = average
+    p.settled = !helped || this.size.ratio <= ROUGHEST
+    this.finest = helped ? Math.max(ROUGHEST, this.size.ratio - 0.25) : Math.min(2, this.size.ratio + 0.25)
+    this.resize()
   }
 
   render(): void {
@@ -340,6 +358,8 @@ export class StandsEngine {
     for (const t of this.reflections.values()) t.dispose()
     this.key.shadow.dispose()
     this.renderer.dispose()
+    // Browsers keep only a few of these alive, and the view opens a new one each time it is shown.
+    this.renderer.forceContextLoss()
   }
 
   // ───────────────────────── Inside
@@ -443,7 +463,8 @@ export class StandsEngine {
     this.troupe.update(this.count, (i) => {
       const x = this.frame[i * 3]! * STEP_METERS - camera.position.x
       const z = (show.field.depth / 2 - this.frame[i * 3 + 1]!) * STEP_METERS - camera.position.z
-      return pixels / Math.hypot(x, z, camera.position.y - 1) > DETAIL_FROM
+      const tall = pixels / Math.hypot(x, z, camera.position.y - 1)
+      return tall > NEAR_FROM ? 'near' : tall > MID_FROM ? 'mid' : 'far'
     }, hidden)
     this.layMarks(show, hidden)
     this.aimShadows(pose)
@@ -456,13 +477,16 @@ export class StandsEngine {
     marks.begin(n * (3 + light!.fans.length))
     const spots = show.performers.map((_, i) => this.where(i))
     const standing = (i: number): boolean => !this.troupe.isVacant(i)
-    for (const f of light!.fans) spots.forEach((p, i) => standing(i) && marks.fan(p.x, p.y, p.z, f.x, f.z, f.length, f.dark))
+    // From straight above, overlapping shadows would hide the picture.
+    const slant = 1 - 0.9 * Math.max(0, Math.min(1, (this.camera.position.y / Math.max(1, this.camera.position.length()) - 0.6) / 0.35))
+    for (const f of light!.fans) spots.forEach((p, i) => standing(i) && marks.fan(p.x, p.y, p.z, f.x, f.z, f.length, f.dark * slant))
     spots.forEach((p, i) => standing(i) && marks.shoes(p.x, p.y, p.z, light!.contact))
-    if (this.dots) spots.forEach((p, i) => marks.dot(p.x, p.y, p.z, this.colors[i]!))
-    // Rings stay easy to see from the top row without swallowing a neighbour up close.
-    const far = this.camera.position.length()
-    const size = Math.max(0.62, Math.min(0.95, 0.5 + far * 0.0055))
-    for (const i of this.selection) if (i !== hidden) marks.ring(spots[i]!.x, spots[i]!.y + 0.004, spots[i]!.z, this.selectionColor, size)
+    // Dots and rings stay easy to see from far away without swallowing a neighbour up close.
+    const perPixel = (2 * this.camera.position.length() * Math.tan((this.camera.fov / 2) * RAD)) / this.size.height
+    const dot = Math.max(0.46, Math.min(0.82, perPixel * 5))
+    if (this.dots) spots.forEach((p, i) => marks.dot(p.x, p.y, p.z, this.colors[i]!, dot))
+    const size = Math.max(0.62, Math.min(0.84, perPixel * 8))
+    for (const i of this.selection) if (i !== hidden) marks.ring(spots[i]!.x, spots[i]!.y + 0.004, spots[i]!.z, CHOSEN, size)
     marks.end()
   }
 
@@ -514,22 +538,25 @@ function surroundings(renderer: WebGLRenderer, light: Light): WebGLRenderTarget 
   const scene = new Scene()
   const ball = new SphereGeometry(1, 16, 8)
   const add = (radius: number, at: Vector3, color: Color, inside = false): void => {
-    const m = new Mesh(ball, new MeshBasicMaterial({ color, side: inside ? BackSide : undefined }))
+    const m = new Mesh(ball, new MeshBasicMaterial({ color, side: inside ? BackSide : FrontSide }))
     m.scale.setScalar(radius)
     m.position.copy(at)
     scene.add(m)
   }
   const up = new Color(light.sky.up).multiplyScalar(0.35 + light.sky.power * 0.45)
   const down = new Color(light.sky.down).multiplyScalar(0.2 + light.sky.power * 0.3)
-  add(50, new Vector3(), up, true)
-  add(40, new Vector3(0, -41.5, 0), down)
-  // A pale band at the horizon gives curved metal the line that makes it read as metal.
-  add(30, new Vector3(0, -8, -44), up.clone().multiplyScalar(1.7))
+  add(50, new Vector3(), up.clone().multiplyScalar(0.85), true)
+  // Bright at the horizon, dark just under it: that edge sliding over a curve is what makes metal read as metal.
+  const glow = up.clone().lerp(new Color(light.key.color), 0.5).multiplyScalar(1.5)
+  const horizon = new Mesh(new CylinderGeometry(44, 44, 9, 24, 1, true).translate(0, 3, 0), new MeshBasicMaterial({ color: glow, side: BackSide }))
+  scene.add(horizon)
+  add(40, new Vector3(0, -41.5, 0), down.lerp(new Color('#1c1812'), 0.4))
   for (const l of [light.key, ...light.fills]) add(3.4, l.from.clone().normalize().multiplyScalar(36), new Color(l.color).multiplyScalar(9 * l.power))
   const maker = new PMREMGenerator(renderer)
   const target = maker.fromScene(scene, 0.02)
   maker.dispose()
   ball.dispose()
+  horizon.geometry.dispose()
   scene.traverse((o) => o instanceof Mesh && (o.material as MeshBasicMaterial).dispose())
   return target
 }

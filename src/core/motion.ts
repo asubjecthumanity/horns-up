@@ -271,3 +271,14 @@ export function compileShow(show: Show): Compiled {
   lastCompiled = compiled
   return compiled
 }
+
+/** Props slide from set to set alongside the people, turning the short way round. */
+export function propAt(show: Show, compiled: Compiled, id: string, count: number, setIndex: number): (Pt & { rotation: number }) | null {
+  const to = show.sets[setIndex]?.props[id]
+  if (!to || to.hidden) return null
+  const from = show.sets[setIndex - 1]?.props[id]
+  const span = compiled.spans[setIndex]!
+  const u = span.arrive > span.start ? Math.max(0, Math.min(1, (count - span.start) / (span.arrive - span.start))) : 1
+  if (!from || from.hidden || u >= 1) return to
+  return { x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u, rotation: from.rotation + turnBetween(from.rotation, to.rotation) * u }
+}

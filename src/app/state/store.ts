@@ -40,7 +40,7 @@ export interface Ui {
   view: View
   panel: Panel
   panelOpen: boolean
-  show3dCamera: 'director' | 'box' | 'field' | 'performer' | 'top' | 'free'
+  show3dCamera: 'director' | 'box' | 'front' | 'field' | 'performer' | 'top' | 'free'
   overlays: {
     labels: boolean
     paths: boolean
@@ -110,7 +110,7 @@ const initialUi: Ui = {
   view: 'chart',
   panel: 'set',
   panelOpen: true,
-  show3dCamera: 'director',
+  show3dCamera: 'box',
   overlays: { labels: true, paths: true, grid: true, ghostPrev: false, ghostNext: false, problems: true, forms: true, names: false, ink: true, stepHeat: false },
   snap: 1,
   dialog: null,

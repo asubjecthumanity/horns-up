@@ -2,7 +2,7 @@
 import type { DotSymbol, FieldSpec, Form, InkStroke, Pt, Show } from '@core/types'
 import { yardLines } from '@core/field'
 import { formOutline, formSpots } from '@core/forms'
-import type { Compiled, Travel } from '@core/motion'
+import { propAt, type Compiled, type Travel } from '@core/motion'
 import type { ChartCamera } from './camera'
 import { onGround, type ChartTheme } from './theme'
 
@@ -477,17 +477,6 @@ export function drawProps(ctx: Ctx, cam: ChartCamera, show: Show, compiled: Comp
       ctx.fillText(prop.name, c.x, c.y)
     }
   }
-}
-
-/** Props slide from set to set alongside the people. */
-export function propAt(show: Show, compiled: Compiled, id: string, count: number, setIndex: number): (Pt & { rotation: number }) | null {
-  const to = show.sets[setIndex]?.props[id]
-  if (!to || to.hidden) return null
-  const from = show.sets[setIndex - 1]?.props[id]
-  const span = compiled.spans[setIndex]!
-  const u = span.arrive > span.start ? Math.max(0, Math.min(1, (count - span.start) / (span.arrive - span.start))) : 1
-  if (!from || from.hidden || u >= 1) return to
-  return { x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u, rotation: from.rotation + (to.rotation - from.rotation) * u }
 }
 
 export function drawInk(ctx: Ctx, cam: ChartCamera, strokes: InkStroke[]): void {

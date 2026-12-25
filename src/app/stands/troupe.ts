@@ -7,13 +7,14 @@ import type { Compiled } from '@core/motion'
 import { fieldBounds } from '@core/field'
 import { BODY, BONES, buildBody, type Hat, type Wear } from './figure'
 import { CONDUCTOR, GEAR, type Gear } from './gear'
-import { Sculptor } from './mesh'
+import { Sculptor, type Detail } from './mesh'
 import { FINISH, HAIR, PAINT, PAINTS, SKIN, paintsFor } from './paint'
 import { Poser, RIG_WIDTH, type Person } from './pose'
 
+type Body = Mesh<InstancedBufferGeometry, MeshStandardMaterial>
+
 interface Kit {
-  near: Mesh<InstancedBufferGeometry, MeshStandardMaterial>
-  far: Mesh<InstancedBufferGeometry, MeshStandardMaterial>
+  bodies: Record<Detail, Body>
   members: number[]
 }
 
@@ -36,10 +37,10 @@ void rigged(inout vec3 p, inout vec3 n) {
     float a = p.x * 7.5 - t + p.y * 1.7;
     float b = p.x * 3.1 - t * 0.6 - p.y * 2.3;
     float loose = p.x * (0.35 + 0.65 * p.x);
-    float lift = loose * (0.085 * sin(a) + 0.11 * sin(b));
-    float slope = 0.085 * 7.5 * cos(a) + 0.11 * 3.1 * cos(b);
-    n = normalize(vec3(-slope * loose * 0.75, -(0.085 * 1.7 * cos(a) - 0.11 * 2.3 * cos(b)) * loose, 1.0)) * sign(n.z);
-    p = vec3(p.x * (1.0 - 0.06 * p.x), p.y - 0.2 * p.x * p.x, lift);
+    float lift = loose * (0.1 * sin(a) + 0.17 * sin(b));
+    float slope = 0.1 * 7.5 * cos(a) + 0.17 * 3.1 * cos(b);
+    n = normalize(vec3(-slope * loose, -(0.1 * 1.7 * cos(a) - 0.17 * 2.3 * cos(b)) * loose, 1.0)) * sign(n.z);
+    p = vec3(p.x * (1.0 - 0.1 * p.x), p.y - 0.24 * p.x * p.x - 0.03 * loose * sin(a + 1.0), lift);
   }
   ivec2 A = ivec2(int(aRig.x + 0.5) * 3, row);
   ivec2 B = ivec2(int(aRig.y + 0.5) * 3, row);
@@ -59,6 +60,7 @@ uniform vec3 uPaint[${PAINTS}];
 uniform vec2 uFinish[${PAINTS}];
 in vec3 vRest;
 flat in float vSlot;
+flat in float vBone;
 flat in vec3 vSkin;
 flat in vec3 vHair;
 float band(float d, float half_) {
@@ -71,24 +73,24 @@ vec3 clothColor(int slot) {
   if (slot == ${PAINT.skin}) {
     vec3 c = vSkin;
     if (p.y > 1.56 && p.z > 0.05) {
-      vec2 eye = (vec2(abs(p.x) - 0.031, p.y - 1.652)) / vec2(0.0125, 0.0072);
-      c = mix(c, vec3(0.02, 0.016, 0.014), 1.0 - smoothstep(0.75, 1.1, length(eye)));
-      vec2 brow = (vec2(abs(p.x) - 0.033, p.y - 1.674 + abs(abs(p.x) - 0.033) * 0.22)) / vec2(0.021, 0.0036);
-      c = mix(c, vHair * 0.9, 0.75 * (1.0 - smoothstep(0.7, 1.15, length(brow))));
-      vec2 mouth = (vec2(p.x, p.y - 1.578)) / vec2(0.021, 0.0042);
-      c = mix(c, vSkin * vec3(0.55, 0.3, 0.28), 0.7 * (1.0 - smoothstep(0.6, 1.2, length(mouth))));
+      vec2 eye = (vec2(abs(p.x) - 0.031, p.y - 1.65)) / vec2(0.0095, 0.0088);
+      c = mix(c, vec3(0.03, 0.022, 0.018), 0.92 * (1.0 - smoothstep(0.7, 1.1, length(eye))));
+      float arch = p.y - 1.679 + (abs(p.x) - 0.026) * (abs(p.x) - 0.026) * 9.0;
+      vec2 brow = vec2(abs(p.x) - 0.034, arch) / vec2(0.019, 0.003);
+      c = mix(c, vHair, 0.5 * (1.0 - smoothstep(0.5, 1.2, length(brow))));
+      vec2 mouth = vec2(p.x, p.y - 1.578 - p.x * p.x * 9.0) / vec2(0.022, 0.0034);
+      c = mix(c, vSkin * vec3(0.62, 0.36, 0.34), 0.6 * (1.0 - smoothstep(0.5, 1.2, length(mouth))));
     }
     return c;
   }
   if (slot == ${PAINT.hair}) return vHair;
   if (slot == ${PAINT.jacket} || slot == ${PAINT.leadTop}) {
     vec3 trim = uPaint[slot == ${PAINT.jacket} ? ${PAINT.trim} : ${PAINT.leadTrim}];
-    bool torso = abs(p.x) < 0.2 && p.y > 0.87 && !(abs(p.x) > 0.17 && p.y < 1.3);
-    if (torso) {
-      // A sash from the right shoulder to the left hip, piped in white, and a belt.
+    if (vBone < 0.5) {
+      // On the torso only, not the sleeves: a sash from the right shoulder to the left hip, piped in white, and a belt.
       float d = dot(vec2(p.x, p.y - 1.2), normalize(vec2(1.0, 0.72)));
-      base = mix(base, uPaint[${PAINT.white}], band(d, 0.054));
-      base = mix(base, trim, band(d, 0.043));
+      base = mix(base, uPaint[${PAINT.white}], band(d, 0.046));
+      base = mix(base, trim, band(d, 0.037));
       base = mix(base, trim, band(p.y - 0.9, 0.009));
       if (p.z > 0.0) {
         vec2 b = vec2(p.x - 0.07, mod(p.y - 0.96, 0.075) - 0.0375);
@@ -103,7 +105,7 @@ vec3 clothColor(int slot) {
   if (slot == ${PAINT.guardTop}) {
     float d = dot(vec2(p.x, p.y - 1.16), normalize(vec2(-0.8, 1.0)));
     float wave = d + 0.02 * sin(p.x * 22.0);
-    base = mix(base, uPaint[${PAINT.silk}], smoothstep(-0.002, 0.002, wave - 0.075) * step(abs(p.x), 0.19));
+    base = mix(base, uPaint[${PAINT.silk}], smoothstep(-0.002, 0.002, wave - 0.075) * (1.0 - step(0.5, vBone)));
     return base;
   }
   if (slot == ${PAINT.silk} && p.x <= 1.0 && p.y <= 1.0 && p.z == 0.0) {
@@ -122,7 +124,7 @@ vec3 clothColor(int slot) {
 export class Troupe {
   poser: Poser | null = null
   private kits: Kit[] = []
-  private shapes = new Map<string, { near: BufferGeometry; far: BufferGeometry }>()
+  private shapes = new Map<string, Record<Detail, BufferGeometry>>()
   private rig: DataTexture | null = null
   private uniforms = {
     uRig: { value: null as DataTexture | null },
@@ -138,11 +140,12 @@ export class Troupe {
     this.material.onBeforeCompile = (shader) => {
       this.patchVertex(shader)
       shader.vertexShader = shader.vertexShader
-        .replace('void main() {', 'out vec3 vRest;\nflat out float vSlot;\nflat out vec3 vSkin;\nflat out vec3 vHair;\nvoid main() {')
+        .replace('void main() {', 'out vec3 vRest;\nflat out float vSlot;\nflat out float vBone;\nflat out vec3 vSkin;\nflat out vec3 vHair;\nvoid main() {')
         .replace('#include <beginnormal_vertex>', `vec3 objectNormal = normal;
           vec3 posed = position;
           vRest = position;
           vSlot = aRig.w;
+          vBone = aRig.x;
           int who = int(aRow + 0.5);
           vSkin = texelFetch(uRig, ivec2(${BONES * 3}, who), 0).rgb;
           vHair = texelFetch(uRig, ivec2(${BONES * 3 + 1}, who), 0).rgb;
@@ -209,16 +212,16 @@ export class Troupe {
   private makeKit(key: string, group: { gear: Gear; wear: Wear; hat: Hat; list: number[] }): Kit {
     let shape = this.shapes.get(key)
     if (!shape) {
-      const [near, far] = [true, false].map((fine) => {
-        const s = new Sculptor(fine)
+      const make = (detail: Detail): BufferGeometry => {
+        const s = new Sculptor(detail)
         buildBody(s, group.wear, group.hat)
         group.gear.build(s)
         return s.finish()
-      }) as [BufferGeometry, BufferGeometry]
-      shape = { near, far }
+      }
+      shape = { near: make('near'), mid: make('mid'), far: make('far') }
       this.shapes.set(key, shape)
     }
-    const mesh = (from: BufferGeometry): Kit['near'] => {
+    const mesh = (from: BufferGeometry): Body => {
       const g = new InstancedBufferGeometry()
       for (const name of ['position', 'normal', 'aRig']) g.setAttribute(name, from.getAttribute(name))
       g.setIndex(from.getIndex())
@@ -232,38 +235,40 @@ export class Troupe {
       this.parent.add(m)
       return m
     }
-    const kit: Kit = { near: mesh(shape.near), far: mesh(shape.far), members: group.list }
-    // The simple shape throws the shadow for everybody, near ones included. They sit at the end of its list.
+    const bodies = { near: mesh(shape.near), mid: mesh(shape.mid), far: mesh(shape.far) }
+    // The simplest shape throws the shadow for everybody. Whoever is drawn in more detail sits at the end of its list.
+    const { far } = bodies
     let shown = 0
-    kit.far.castShadow = true
-    kit.far.onBeforeShadow = () => {
-      shown = kit.far.geometry.instanceCount
-      kit.far.geometry.instanceCount = kit.far.userData.all as number
+    far.castShadow = true
+    far.onBeforeShadow = () => {
+      shown = far.geometry.instanceCount
+      far.geometry.instanceCount = far.userData.all as number
     }
-    kit.far.onAfterShadow = () => void (kit.far.geometry.instanceCount = shown)
-    return kit
+    far.onAfterShadow = () => void (far.geometry.instanceCount = shown)
+    return { bodies, members: group.list }
   }
 
-  /** `near` decides who is close enough to need the detailed shape; `hidden` is the performer we are looking out of. */
-  update(count: number, near: (index: number) => boolean, hidden: number): void {
+  /** `detail` says how closely each performer is being seen; `hidden` is the one we are looking out of. */
+  update(count: number, detail: (index: number) => Detail, hidden: number): void {
     if (!this.rig) return
     this.rig.needsUpdate = true
     // Kept small so the ripple stays smooth deep into a long show.
     this.uniforms.uCount.value = count % 4096
-    for (const kit of this.kits) {
-      const close: number[] = []
-      const away: number[] = []
-      for (const i of kit.members) if (i !== hidden && !this.vacant.has(i)) (near(i) ? close : away).push(i)
-      const fill = (mesh: Kit['near'], rows: number[], shown: number): void => {
-        const attr = mesh.geometry.getAttribute('aRow') as InstancedBufferAttribute
-        attr.array.set(rows)
+    for (const { bodies, members } of this.kits) {
+      const rows: Record<Detail, number[]> = { near: [], mid: [], far: [] }
+      for (const i of members) if (i !== hidden && !this.vacant.has(i)) rows[detail(i)].push(i)
+      const fill = (body: Body, list: number[], shown: number): void => {
+        const attr = body.geometry.getAttribute('aRow') as InstancedBufferAttribute
+        attr.array.set(list)
         attr.needsUpdate = true
-        mesh.geometry.instanceCount = shown
-        mesh.visible = rows.length > 0
+        body.geometry.instanceCount = shown
+        body.visible = list.length > 0
       }
-      fill(kit.near, close, close.length)
-      fill(kit.far, [...away, ...close], away.length)
-      kit.far.userData.all = away.length + close.length
+      fill(bodies.near, rows.near, rows.near.length)
+      fill(bodies.mid, rows.mid, rows.mid.length)
+      const all = [...rows.far, ...rows.mid, ...rows.near]
+      fill(bodies.far, all, rows.far.length)
+      bodies.far.userData.all = all.length
     }
   }
 
@@ -272,7 +277,7 @@ export class Troupe {
   }
 
   private clear(): void {
-    for (const kit of this.kits) for (const m of [kit.near, kit.far]) {
+    for (const { bodies } of this.kits) for (const m of Object.values(bodies)) {
       this.parent.remove(m)
       m.geometry.dispose()
     }
@@ -284,10 +289,7 @@ export class Troupe {
 
   dispose(): void {
     this.clear()
-    for (const s of this.shapes.values()) {
-      s.near.dispose()
-      s.far.dispose()
-    }
+    for (const shape of this.shapes.values()) for (const g of Object.values(shape)) g.dispose()
     this.shapes.clear()
     this.material.dispose()
     this.depth.dispose()

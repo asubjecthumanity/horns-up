@@ -198,8 +198,8 @@ uniform vec3 uPaintWhite;
 uniform vec4 uPools[6];
 uniform float uDark;
 
-float cover(float d, float halfWidth) {
-  float e = fwidth(d) + 1e-5;
+// How much of a pixel e metres wide is covered by a painted line d metres away.
+float cover(float d, float halfWidth, float e) {
   return clamp((halfWidth - abs(d)) / e + 0.5, 0.0, 1.0) * min(1.0, 2.0 * halfWidth / e + 0.15);
 }
 
@@ -222,10 +222,11 @@ vec3 groundColor(vec2 p) {
   turf *= 0.80 + 0.26 * blade + 0.16 * (broad.g - 0.5) + 0.12 * (broad.b - 0.5);
 
   vec2 uv = p / (uRect.xy * 2.0) * vec2(1.0, -1.0) + 0.5;
+  vec2 m = texture2D(uMarks, uv).rg;
+  float texels = length(fwidth(uv) * uRect.zw);
   if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
-    vec2 m = texture2D(uMarks, uv).rg;
     // Close up, paint sits on the blades and frays with them. Far away the texture's own averaging is right.
-    float near = 1.0 - clamp(length(fwidth(uv) * uRect.zw) * 1.2, 0.0, 1.0);
+    float near = 1.0 - clamp(texels * 1.2, 0.0, 1.0);
     vec2 frayed = smoothstep(0.32, 0.68, m + (blade - 0.5) * 0.5);
     m = mix(m, frayed, near);
     turf = mix(turf, uJacketPaint * (0.78 + 0.3 * blade), m.g * 0.94);
@@ -238,7 +239,7 @@ vec3 groundColor(vec2 p) {
     vec3 track = uTrackColor * (0.9 + 0.2 * blade + 0.1 * (broad.b - 0.5));
     float lane = mod(ring + 0.61, 1.22) - 0.61;
     float onTrack = step(ring, uOval.z + 0.05);
-    track = mix(track, uPaintWhite * 0.8, cover(lane, 0.028) * onTrack * 0.7);
+    track = mix(track, uPaintWhite * 0.8, cover(lane, 0.028, px) * onTrack * 0.7);
     c = mix(c, track, inTrack);
     float outside = clamp((ring - uOval.z) / px + 0.5, 0.0, 1.0);
     float apron = 1.0 - smoothstep(5.0, 6.0, ring - uOval.z);

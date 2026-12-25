@@ -119,17 +119,25 @@ function treeline(front: string, back: string, haze: string): Texture {
       c.offsetHSL(0, 0, (random() - 0.5) * 0.035)
       g.fillStyle = `#${c.getHexString()}`
       const r = size * (0.7 + random() * 0.7)
-      // Each crown is a handful of overlapping puffs, drawn on both edges so the strip wraps without a seam.
-      for (const wrap of [-w, 0, w]) for (let k = 0; k < 7; k++) {
-        g.beginPath()
-        g.ellipse(x + wrap + (random() - 0.5) * r * 1.5, top + random() * r * 1.5, r * (0.45 + random() * 0.4), r * (0.4 + random() * 0.4), 0, 0, Math.PI * 2)
-        g.fill()
+      // Each crown is a heap of overlapping puffs, drawn at both edges so the strip wraps without a seam. The strip is
+      // stretched sideways when it goes round the field, so the puffs are drawn tall.
+      const tallness = 2.5
+      const puffs = Array.from({ length: 16 }, () => {
+        const v = random()
+        return { x: (random() - 0.5) * r * (0.7 + v * 1.3), y: v * r * tallness * 1.5, r: r * (0.24 + random() * 0.24) }
+      })
+      for (const wrap of [-w, 0, w]) {
+        for (const p of puffs) {
+          g.beginPath()
+          g.ellipse(x + wrap + p.x, top + p.y, p.r, p.r * tallness, 0, 0, Math.PI * 2)
+          g.fill()
+        }
+        g.fillRect(x + wrap - r * 0.95, top + r * tallness * 1.1, r * 1.9, h)
       }
-      for (const wrap of [-w, 0, w]) g.fillRect(x + wrap - r, top + r * 0.8, r * 2, h)
     }
   }
-  row(back, 24, 128, 26, 20)
-  row(front, 0, 104, 22, 15)
+  row(back, 26, 118, 20, 12)
+  row(front, 0, 96, 17, 10)
   const mist = g.createLinearGradient(0, 40, 0, h)
   mist.addColorStop(0, `${haze}00`)
   mist.addColorStop(1, `${haze}cc`)
@@ -159,7 +167,7 @@ function glowTexture(): Texture {
 }
 
 const TREES: Record<Mood, [string, string, string]> = {
-  night: ['#0a1016', '#0e1620', '#18222f'],
+  night: ['#0c1013', '#12171c', '#1c222b'],
   afternoon: ['#46582f', '#6b7a4e', '#d9c79a'],
 }
 
@@ -173,6 +181,7 @@ export class Stadium implements Venue {
   private sky: Sky
   private oval: Oval
   private frame: Mesh<BufferGeometry, MeshLambertMaterial>
+  private fixtures: Mesh<BufferGeometry, MeshLambertMaterial>
   private crowds: Crowd[]
   private windows: Mesh<BufferGeometry, MeshBasicMaterial>
   private lamps: InstancedMesh<CylinderGeometry, MeshBasicMaterial>
@@ -191,16 +200,18 @@ export class Stadium implements Venue {
     this.sky = new Sky(this.ground.grain)
     this.podium = { x: 0, z: plan.halfDepth + 2.9, half: 0.95, height: 1.35 }
 
-    const s = new Sculptor(true)
+    const s = new Sculptor('near')
     const near = oval.radius + oval.width + 2.6
-    const home: Bleachers = { z: near, y: 1.25, rows: 24, width: Math.max(78, plan.halfWidth * 1.75), rise: 0.44, run: 0.8, side: 1 }
+    const home: Bleachers = { z: near, y: 1.25, rows: 30, width: Math.max(78, plan.halfWidth * 1.75), rise: 0.47, run: 0.8, side: 1 }
     const away: Bleachers = { z: near + 1, y: 0.7, rows: 9, width: 52, rise: 0.36, run: 0.74, side: -1 }
     const homeSeats: Seat[] = []
     const awaySeats: Seat[] = []
     bleachers(s, home, homeSeats)
     bleachers(s, away, awaySeats)
-    goalPosts(s, plan)
-    podium(s, this.podium)
+    // Only what stands among the performers throws a shadow; the poles and stands would stripe the whole field.
+    const small = new Sculptor('near')
+    goalPosts(small, plan)
+    podium(small, this.podium)
     const top = home.y + home.rows * home.rise
     const boxZ = home.z + home.rows * home.run + 2
     const { windows } = pressBox(s, top - 0.4, boxZ, 30)
@@ -227,7 +238,8 @@ export class Stadium implements Venue {
     s.at(0, 0, 0)
     this.frame = new Mesh(s.finishColored(COLORS), new MeshLambertMaterial({ vertexColors: true }))
     this.frame.receiveShadow = true
-    this.frame.castShadow = true
+    this.fixtures = new Mesh(small.finishColored(COLORS), new MeshLambertMaterial({ vertexColors: true }))
+    this.fixtures.receiveShadow = this.fixtures.castShadow = true
     this.windows = new Mesh(windows, new MeshBasicMaterial())
 
     // lookAt points -z at its target the way a camera does, so the lit face of each lamp is on -z.
@@ -248,12 +260,12 @@ export class Stadium implements Venue {
     this.trees = new Mesh(new CylinderGeometry(far, far, 21, 72, 1, true).translate(0, 9.4, 0), new MeshBasicMaterial({ transparent: true, side: BackSide, fog: false, depthWrite: false }))
     this.trees.renderOrder = 3
 
-    this.group.add(this.ground.mesh, this.sky.mesh, this.frame, this.windows, this.lamps, this.trees, ...this.halos)
+    this.group.add(this.ground.mesh, this.sky.mesh, this.frame, this.fixtures, this.windows, this.lamps, this.trees, ...this.halos)
 
     this.spots = {
-      box: new Vector3(0, top + 5.6, boxZ - 1.4),
+      box: new Vector3(0, top + 5.2, boxZ - 1.4),
       frontRow: new Vector3(-7, home.y + 1.75, near + 1.2),
-      sideline: new Vector3(-plan.halfWidth * 0.66, 1.75, plan.halfDepth + 7),
+      sideline: new Vector3(-plan.halfWidth * 0.42, 1.75, plan.halfDepth + 2),
       director: new Vector3(0, this.podium.height + 1.68, this.podium.z),
     }
   }
@@ -270,12 +282,13 @@ export class Stadium implements Venue {
     for (const h of this.halos) h.visible = night
     this.lamps.material.color.set(night ? '#ffffff' : '#c9d0d6').multiplyScalar(night ? 6 : 0.8)
     this.windows.material.color.set(night ? '#ffdfa8' : '#5d6f7c').multiplyScalar(night ? 0.75 : 0.7)
-    this.frame.material.color.setScalar(night ? 0.34 : 0.92)
-    for (const c of this.crowds) c.setBrightness(night ? 0.42 : 0.95)
+    this.frame.material.color.setScalar(night ? 0.26 : 0.92)
+    this.fixtures.material.color.setScalar(night ? 0.8 : 1)
+    for (const c of this.crowds) c.set(night ? 0.3 : 0.9, night ? 1 : 0.09)
 
     if (night) {
-      this.ground.setMood({ turf: '#2f5a33', turfLight: '#3d6d3c', rough: '#26381f', track: '#6b3a30', apron: '#55585b', white: '#eef0ea', dark: 1 })
-      this.sky.set({ low: '#27344a', mid: '#121b2c', high: '#070b15', sun: null, sunColor: '#000000', stars: 0.8, clouds: 0 })
+      this.ground.setMood({ turf: '#506947', turfLight: '#5d7850', rough: '#363f2f', track: '#7d5347', apron: '#5f6163', white: '#f2f3ee', dark: 1 })
+      this.sky.set({ low: '#3a4152', mid: '#1c212d', high: '#0d1018', sun: null, sunColor: '#000000', stars: 0.8, clouds: 0 })
       const from = (t: Tower): Vector3 => new Vector3(t.x, t.height, t.z)
       const [a, b, c, d] = this.towers.map(from) as [Vector3, Vector3, Vector3, Vector3]
       const fan = (t: Tower, dark: number): Light['fans'][number] => {
@@ -285,18 +298,18 @@ export class Stadium implements Venue {
       return {
         key: { from: a, color: '#f4f7ff', power: 2.5, softness: 2.2 },
         fills: [{ from: b, color: '#eef4ff', power: 1.35 }, { from: c, color: '#dfeaff', power: 0.9 }, { from: d, color: '#dfeaff', power: 0.9 }],
-        sky: { up: '#5c708f', down: '#1f2c1f', power: 0.55 },
+        sky: { up: '#8d97a8', down: '#3d463a', power: 0.6 },
         reflections: 0.75,
-        exposure: 0.92,
-        fog: { color: '#141d2c', near: 90, far: 330 },
-        background: '#070b15',
+        exposure: 1.22,
+        fog: { color: '#1f2531', near: 90, far: 330 },
+        background: '#0d1018',
         fans: [fan(this.towers[1]!, 0.26), fan(this.towers[2]!, 0.17), fan(this.towers[3]!, 0.17)],
         contact: 0.5,
         silkGlow: 0.12,
       }
     }
     const sun = new Vector3(-0.62, 0.42, 0.52)
-    this.ground.setMood({ turf: '#4b7a35', turfLight: '#6a9546', rough: '#7c8a4c', track: '#a4573f', apron: '#a9a49a', white: '#fbf8ee', dark: 0 })
+    this.ground.setMood({ turf: '#5f7f48', turfLight: '#728f55', rough: '#85905c', track: '#a8674f', apron: '#a9a49a', white: '#fbf8ee', dark: 0 })
     this.sky.set({ low: '#f3dcb4', mid: '#b9cfdc', high: '#5b8fc0', sun, sunColor: '#ffcf8a', stars: 0, clouds: 0.55 })
     return {
       key: { from: sun, color: '#ffdcae', power: 3.5, softness: 1.6 },
@@ -316,7 +329,7 @@ export class Stadium implements Venue {
     this.ground.dispose()
     this.sky.dispose()
     for (const c of this.crowds) c.dispose()
-    for (const m of [this.frame, this.windows, this.lamps, this.trees]) {
+    for (const m of [this.frame, this.fixtures, this.windows, this.lamps, this.trees]) {
       m.geometry.dispose()
       m.material.dispose()
     }
