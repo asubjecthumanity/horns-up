@@ -20,7 +20,7 @@ The [manual](docs/MANUAL.md) covers all of it. It is also in the app, under Help
 
 ## Install
 
-**Mac** (Apple silicon or Intel): open the `.dmg` and drag Coverdown to Applications. The app is not signed with an Apple certificate yet, so the first time you open it, macOS will refuse. Go to System Settings, Privacy and Security, and choose Open Anyway.
+**Mac** (macOS 13 or later, Apple silicon or Intel): open the `.dmg` and drag Coverdown to Applications. The app is not signed with an Apple certificate yet, so the first time you open it, macOS will refuse. Go to System Settings, Privacy and Security, and choose Open Anyway.
 
 **Windows** 10 or 11: run the `.exe`. It is not signed yet either, so Windows may show a blue "Windows protected your PC" box. Choose More info, then Run anyway.
 

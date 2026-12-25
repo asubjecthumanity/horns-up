@@ -8,7 +8,7 @@ import * as ops from '@core/ops'
 import { hasWords, plainLetters } from '@core/text'
 import type { Move, Pt, Show } from '@core/types'
 import { makeCards, type CardOptions } from '@share/cards'
-import { makeStoryboard } from '@share/charts'
+import { makeCharts, makeStoryboard } from '@share/charts'
 import { makeCountSheet } from '@share/countsheet'
 import { packBook } from '@share/dotbook/encode'
 import { openBook, type Book } from '@share/dotbook/format'
@@ -248,6 +248,29 @@ describe('finding a name', () => {
     const { show, ids } = marching(2)
     const named = ops.updatePerformer(show, ids[1]!, { name: 'Łukasz Nguyễn' })
     expect(findPeople(named, 'nguyen').map((m) => m.ids)).toEqual([[ids[1]]])
+  })
+})
+
+describe('what a chart leaves out', () => {
+  /** Words outside every clipped picture: the ones that surely reach the paper. */
+  const plainWords = (show: Show): { words: string; numbersAt: number[] } => {
+    const people = show.performers.map((p) => p.id)
+    const { ops: drawn } = makeCharts(makeSheet(show, ROUND), { paper: 'letter', sets: [0], people, split: 'together', view: 'director', zoom: 'field', labels: 'label', paths: false, ghostNext: false, notes: true, ink: false, plain: false, stamp: '' }).page(0)
+    let deep = 0
+    const words = drawn.filter((o) => (o.k === 'clip' ? deep++ : o.k === 'end' ? deep-- : 0, !deep)).flatMap((o) => (o.k === 'text' ? [o] : []))
+    return { words: words.map((t) => t.s).join(' '), numbersAt: words.filter((t) => t.s === '50').map((t) => t.x) }
+  }
+  it('says so under the picture when labels do not fit', () => {
+    const { show } = showWith(300)
+    const crowd = { ...show, sets: show.sets.map((s) => ({ ...s, forms: [], positions: Object.fromEntries(show.performers.map((p, i) => [p.id, { x: (i % 20) * 0.5, y: 20 + Math.floor(i / 20) * 0.5 }])) })) }
+    expect(plainWords(crowd).words).toMatch(/\d+ labels do not fit here/)
+  })
+  it('names somebody far off the field, and does not shrink the field for them', () => {
+    const { show, ids } = showWith(8)
+    const lost = ops.setPositions(show, 0, { [ids[2]!]: { x: 700, y: 30 } })
+    expect(plainWords(lost).words).toContain('T3 is too far off the field to show')
+    expect(plainWords(lost).numbersAt).toEqual(plainWords(show).numbersAt)
+    expect(plainWords(show).words).not.toContain('too far')
   })
 })
 

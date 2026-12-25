@@ -24,11 +24,16 @@ export function frameFor(region: Region, x: number, y: number, w: number, h: num
   }
 }
 
+/** Thirty yards off the field is a mistake, and one mistake must not shrink everybody else. */
+const FAR = 48
+export const isFarOff = (field: FieldSpec, p: Pt): boolean => Math.abs(p.x) > field.width / 2 + FAR || p.y < -FAR || p.y > field.depth + FAR
+
 /** The playing field, with end zones and sidelines only as far as somebody stands there. */
 export function fieldRegion(field: FieldSpec, spots: Iterable<Pt>): Region {
   const half = field.width / 2
   const r = { minX: -half, maxX: half, minY: 0, maxY: field.depth }
   for (const p of spots) {
+    if (isFarOff(field, p)) continue
     if (p.x < r.minX) r.minX = Math.floor(p.x) - 1
     if (p.x > r.maxX) r.maxX = Math.ceil(p.x) + 1
     if (p.y < r.minY) r.minY = Math.floor(p.y) - 1

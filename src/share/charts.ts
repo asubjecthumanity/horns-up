@@ -1,6 +1,6 @@
 /** Drill charts, one set to a page, and the storyboard that puts the whole show on a few. */
 import type { PerformerId, Pt, Section } from '@core/types'
-import { closeRegion, drawFacing, drawPaperField, drawPaperInk, drawPaperProps, drawSymbol, drawWalk, fieldRegion, frameFor, placeLabels, type Frame, type Region } from './field'
+import { closeRegion, drawFacing, drawPaperField, drawPaperInk, drawPaperProps, drawSymbol, drawWalk, fieldRegion, frameFor, isFarOff, placeLabels, type Frame, type Region } from './field'
 import { CAP, fitText, INK, landscape, measure, noteLines, PAPER, Pen, RULE, SOFT, wrap, type Page, type Paper, type Sheets } from './page'
 import { audienceName, type Sheet } from './words'
 
@@ -104,13 +104,16 @@ export function makeCharts(sheet: Sheet, opts: ChartOptions): Sheets {
     pen.text(turned ? 'Side 1' : 'Side 2', frame.x + frame.w, audience, 8.5, { face: 'bold', align: 'right' })
 
     const r = Math.max(1.8, Math.min(5.5, frame.scale * 0.42))
+    let missing = ''
     pen.clip(frame.x - 1, frame.y - 1, frame.w + 2, frame.h + 2, () => {
       drawPaperProps(pen, frame, show, i, opts.plain)
       if (opts.ink && set.ink?.length) drawPaperInk(pen, frame, set.ink, opts.plain)
-      drawPeople(pen, frame, r, caption.ids)
+      missing = drawPeople(pen, frame, r, caption.ids)
     })
+    if (missing) pen.text(missing, frame.x + frame.w / 2, audience, 8, { face: 'bold', align: 'center' })
 
-    function drawPeople(pen: Pen, frame: Frame, r: number, ids: ReadonlySet<string>): void {
+    /** Answers with what the chart leaves out, in words to print under it. */
+    function drawPeople(pen: Pen, frame: Frame, r: number, ids: ReadonlySet<string>): string {
       const colorOf = (k: number): string => (opts.plain ? INK : (sheet.people[k]!.section?.color ?? INK))
       const at = (k: number): Pt => frame.at(set.positions[sheet.people[k]!.id]!)
       const inFront: number[] = []
@@ -127,15 +130,17 @@ export function makeCharts(sheet: Sheet, opts: ChartOptions): Sheets {
         drawFacing(pen, frame, at(k), r, set.facings[p.id] ?? 0, colorOf(k))
         drawSymbol(pen, p.section?.symbol ?? 'circle', at(k), r, colorOf(k), p.vacant ? 'vacant' : 'solid')
       }
-      if (opts.labels === 'none') return
-      const wishes = inFront.map((k) => ({ text: opts.labels === 'name' ? firstName(sheet.people[k]!.name) || sheet.people[k]!.label : sheet.people[k]!.label, at: at(k) }))
+      const lost = opts.zoom === 'people' ? [] : inFront.filter((k) => isFarOff(show.field, set.positions[sheet.people[k]!.id]!))
+      const far = lost.length ? `${lost.slice(0, 3).map((k) => sheet.people[k]!.label).join(', ')}${lost.length > 3 ? ` and ${lost.length - 3} more` : ''} ${lost.length === 1 ? 'is' : 'are'} too far off the field to show. Look under Check in the app.` : ''
+      if (opts.labels === 'none') return far
+      const wishes = inFront.filter((k) => !lost.includes(k)).map((k) => ({ text: opts.labels === 'name' ? firstName(sheet.people[k]!.name) || sheet.people[k]!.label : sheet.people[k]!.label, at: at(k) }))
       const biggest = Math.max(6, Math.min(9, frame.scale * 1.35))
       const { places, left } = placeLabels(wishes, inFront.map(at), r, [biggest, biggest * 0.88, biggest * 0.78, 4.8, 4.3])
       for (const l of places) {
         pen.rect(l.x - 0.4, l.y - l.size * CAP - 0.4, measure(l.text, l.size, 'bold') + 0.8, l.size * CAP + 0.8, { fill: '#ffffff', alpha: 0.72 })
         pen.text(l.text, l.x, l.y, l.size, { face: 'bold' })
       }
-      if (left) pen.text(`${left} ${left === 1 ? 'label does' : 'labels do'} not fit here. Print by caption, or close in on the people.`, frame.x + frame.w / 2, turned ? frame.y - 13.5 : frame.y + frame.h + 18.5, 8, { face: 'bold', align: 'center' })
+      return far || (left ? `${left} ${left === 1 ? 'label does' : 'labels do'} not fit here. Print by caption, or close in on the people.` : '')
     }
 
     // Notes
