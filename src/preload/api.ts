@@ -40,9 +40,9 @@ export interface DeskApi {
   ask: (opts: { message: string; detail?: string; buttons: string[]; cancelId?: number; destructive?: boolean }) => Promise<number>
   onMenu: (handler: (command: MenuCommand) => void) => () => void
   onOpenPath: (handler: (path: string) => void) => () => void
-  /** The window wants to close; answer with confirmClose once unsaved work is dealt with. */
+  /** The window wants to close; reply with answerClose once unsaved work is dealt with. */
   onCloseRequest: (handler: () => void) => () => void
-  confirmClose: () => void
+  answerClose: (close: boolean) => void
   /** Tells main which menu commands make sense right now. */
   setMenuState: (state: Record<string, boolean>) => void
 }

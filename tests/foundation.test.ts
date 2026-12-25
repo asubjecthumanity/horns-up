@@ -3,20 +3,13 @@ import { coordinateOf, describeX, describeY, stepsToFive } from '@core/coords'
 import { FIELD_PRESETS, yardLines } from '@core/field'
 import { formSpots } from '@core/forms'
 import { dist, headingOf, rotate, turnBetween } from '@core/geometry'
-import { newShow, SECTION_LIBRARY } from '@core/create'
 import { compileShow } from '@core/motion'
 import * as ops from '@core/ops'
 import { packShow, unpackShow } from '@core/package'
-import type { Form, Show } from '@core/types'
+import type { Form } from '@core/types'
+import { showWith } from './helpers'
 
 const hs = FIELD_PRESETS.highSchool
-
-export function showWith(n: number): { show: Show; ids: string[] } {
-  let show = ops.addSection(newShow(), { ...SECTION_LIBRARY[6]!, id: 'tpt' })
-  const r = ops.addPerformers(show, 'tpt', n, { x: 0, y: 20 })
-  show = r.show
-  return { show, ids: r.ids }
-}
 
 describe('field', () => {
   it('uses rulebook measurements', () => {
