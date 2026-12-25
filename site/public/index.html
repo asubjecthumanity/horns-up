@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Horns Up: free drill writing software for marching bands</title>
+    <meta name="description" content="Write marching band drill on a Mac or a Windows computer. Free, with no account, and it works with no internet.">
+    <link rel="canonical" href="https://hornsup.freemanmiller.net/">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://hornsup.freemanmiller.net/">
+    <meta property="og:title" content="Horns Up">
+    <meta property="og:description" content="Free drill writing software for marching bands, on Mac and Windows.">
+    <meta property="og:image" content="https://hornsup.freemanmiller.net/share.png">
+    <meta property="og:image:alt" content="A marching band standing on a football field so that it spells Horns Up.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon-180.png">
+    <link rel="preload" href="/atkinson.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/page.css">
+    <script src="/page.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <div class="drill">
+        <div class="field">
+          <canvas role="img" aria-label="A marching band on a football field, spelling Horns Up. As you read on, it marches."></canvas>
+          <p class="no-drill" aria-hidden="true">Horns Up</p>
+        </div>
+
+        <div class="start">
+          <div>
+            <h1><span class="away">Horns Up: </span>Free drill writing software for marching bands</h1>
+            <p class="lede">Draw a set, say how many counts it takes to get there, and Horns Up works out who walks where.</p>
+          </div>
+          <div class="take">
+            <a class="button" id="get" href="#download">Download for Mac or Windows</a>
+            <p><span id="which">For Mac and Windows.</span> <a href="#download">All downloads</a></p>
+            <p>No account and no subscription. It works with no internet.</p>
+          </div>
+        </div>
+
+        <article class="set">
+          <div class="words">
+            <div class="now"><b aria-hidden="true">2</b><h2>Put down a shape and the band stands on it <span class="count" aria-hidden="true">16 counts</span></h2></div>
+            <p>Lines, arcs, curves, circles, blocks and more, with everyone evenly spaced. Drag a handle and the people on the shape move with it.</p>
+          </div>
+        </article>
+
+        <article class="set">
+          <div class="words">
+            <div class="now"><b aria-hidden="true">3</b><h2>It looks for the easiest walk <span class="count" aria-hidden="true">16 counts</span></h2></div>
+            <p>Horns Up trades people between spots to find short walks where nobody runs into anybody. Then it lists every step that is too big, with repairs it has already tried.</p>
+          </div>
+        </article>
+
+        <article class="set">
+          <div class="words">
+            <div class="now"><b aria-hidden="true">4</b><h2>Then somebody quits in October <span class="count" aria-hidden="true">16 counts</span></h2></div>
+            <p>See what each fix would do to every set before you pick one: close up, send someone else to the spot, or leave the hole. Afterwards, print only the cards that changed.</p>
+          </div>
+        </article>
+      </div>
+
+      <section class="quit">
+        <figure>
+          <img class="shot" src="/someone-left.webp" width="1800" height="1072" loading="lazy" alt="The window for when someone leaves. Trumpet 5 is gone from set 10. Three fixes are listed: T2 takes the spot, close up, or leave the hole. The picture shows the five people who would move.">
+          <figcaption>Trumpet 5 has left. In set 10, five people slide 3.25 steps at most, and the bars along the bottom show how much each of the other sets would change.</figcaption>
+        </figure>
+      </section>
+
+      <section class="stands" data-theme="lot">
+        <header>
+          <h2>Watch it from the stands, with your music</h2>
+          <p>This is Beacon, the two-minute show that comes with the app. Horns Up made this video, crowd and lights included.</p>
+        </header>
+        <video controls playsinline preload="none" poster="/beacon.webp" width="1280" height="720" aria-label="Beacon, the sample show, seen from the press box at night, with its music">
+          <source src="/beacon.mp4" type="video/mp4">
+        </video>
+      </section>
+
+      <section class="handout">
+        <header>
+          <h2>Everybody gets their dots</h2>
+          <p>Print cards, or send one file that opens in a phone's browser. It needs no app, no account and no signal on the practice field.</p>
+        </header>
+        <figure>
+          <img class="card" src="/card.webp" width="1100" height="1424" loading="lazy" alt="A printed dot card for flute 1, with the counts, the spot side to side and front to back, the step size and the notes for each set.">
+          <figcaption>Four cards to a page, cut on the dashed lines. You can also print drill charts, a storyboard and a count sheet.</figcaption>
+        </figure>
+        <figure>
+          <div class="phone"><iframe src="/dots" loading="lazy" title="The dot book for Beacon, as it looks on a phone"></iframe></div>
+          <figcaption><span class="on-desk">This one is real, so pick a person and press play. Or <a href="/dots">open it on its own page</a>.</span><span class="on-phone"><a href="/dots">Open a real one on this phone</a>, pick a person and press play.</span></figcaption>
+        </figure>
+      </section>
+
+      <section class="more">
+        <h2>What else is in it</h2>
+        <img class="shot" src="/editor.webp" width="2000" height="1250" loading="lazy" alt="The Horns Up window: tools on the left, the chart of set 5 in the middle, its counts and special moves on the right, and every set in a row above the music.">
+        <dl>
+          <div><dt>Your recording</dt><dd>It finds the beats in a recording, or you can tap along. Tempo and rehearsal letters can come from a MusicXML or MIDI file.</dd></div>
+          <div><dt>Moves</dt><dd>Follow the leader, gate turns, curves, ripples, waits, and stops along the way. Different people can do different things in one set.</dd></div>
+          <div><dt>Rehearsal mode</dt><dd>A big screen for the field with the set, the counts and the notes. Run it from the keyboard or a clicker.</dd></div>
+          <div><dt>Work you can get back</dt><dd>Undo goes back 500 steps, earlier saves are kept, and unsaved work is offered again if the computer stops.</dd></div>
+          <div><dt>Fields and floors</dt><dd>High school, college, pro and Canadian fields, gym floors, or your own measurements.</dd></div>
+          <div><dt>Drill from another program</dt><dd>Bring in coordinate sheets as a PDF or CSV, or an OpenMarch file. Every program lays its sheets out differently, so it shows you what it read first. Compare a few dots with the paper.</dd></div>
+        </dl>
+      </section>
+
+      <section class="get" id="download">
+        <h2>Download Horns Up 1.0.0</h2>
+        <table>
+          <tbody>
+            <tr><th scope="row">Mac with Apple silicon</th><td>M1 or later, macOS 13 or later</td><td><a href="https://github.com/asubjecthumanity/horns-up/releases/download/v1.0.0/Horns-Up-1.0.0-mac-arm64.dmg">Download, 126 MB</a></td></tr>
+            <tr><th scope="row">Mac with an Intel processor</th><td>macOS 13 or later</td><td><a href="https://github.com/asubjecthumanity/horns-up/releases/download/v1.0.0/Horns-Up-1.0.0-mac-x64.dmg">Download, 133 MB</a></td></tr>
+            <tr><th scope="row">Windows</th><td>Windows 10 or 11</td><td><a href="https://github.com/asubjecthumanity/horns-up/releases/download/v1.0.0/Horns-Up-1.0.0-windows-x64.exe">Download, 120 MB</a></td></tr>
+            <tr><th scope="row">Windows on ARM</th><td>Snapdragon and other ARM computers</td><td><a href="https://github.com/asubjecthumanity/horns-up/releases/download/v1.0.0/Horns-Up-1.0.0-windows-arm64.exe">Download, 114 MB</a></td></tr>
+          </tbody>
+        </table>
+        <p class="why">The first time you open it, your computer will warn you that it does not know who made Horns Up. The certificates that stop the warning cost money every year, and Horns Up does not have them yet. <a href="https://github.com/asubjecthumanity/horns-up">All of its code is public</a>, so anyone can check it or build it.</p>
+        <div class="first">
+          <div data-for="mac">
+            <h3>The first time on a Mac</h3>
+            <ol>
+              <li>Open the download and drag Horns Up to Applications.</li>
+              <li>Open Horns Up. When the Mac refuses, choose Done.</li>
+              <li>Go to System Settings, then Privacy &amp; Security, and choose Open Anyway.</li>
+            </ol>
+          </div>
+          <div data-for="windows">
+            <h3>The first time on Windows</h3>
+            <ol>
+              <li>Run the download.</li>
+              <li>If a blue box says "Windows protected your PC", choose More info.</li>
+              <li>Choose Run anyway.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <nav aria-label="More about Horns Up">
+        <a href="https://github.com/asubjecthumanity/horns-up/blob/main/docs/MANUAL.md">Manual</a>
+        <a href="https://github.com/asubjecthumanity/horns-up">Source code</a>
+        <a href="https://github.com/asubjecthumanity/horns-up/issues">Report a problem</a>
+        <a href="mailto:a.subject.humanity@gmail.com">a.subject.humanity@gmail.com</a>
+      </nav>
+      <p>© 2026 Freeman Miller. Free and open source under the MIT license. Horns Up is not connected with the makers of any other drill program.</p>
+    </footer>
+  </body>
+</html>

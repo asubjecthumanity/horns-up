@@ -1,0 +1,8 @@
+// The landing page at hornsup.freemanmiller.net. Files only, no code runs on the server.
+{
+  "name": "horns-up",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "hornsup.freemanmiller.net", "custom_domain": true }],
+  "workers_dev": false
+}

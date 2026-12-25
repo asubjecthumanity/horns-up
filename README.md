@@ -46,6 +46,7 @@ npm run dev
 | `npm test` | Tests the engine, imports and printed files |
 | `npm run build && npm run test:app` | Tests the real app, with its windows hidden |
 | `npm run package` | Builds the Mac and Windows installers into `dist/` |
+| `npm run site` | Rebuilds the web page in `site/public/` |
 
 `CLAUDE.md` has a short map of the code and its rules. `docs/PLAN.md` says why the app is the way it is.
 

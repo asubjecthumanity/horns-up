@@ -20,6 +20,7 @@ test('a season: new show, an arc, a save, someone leaves, print', async () => {
 
   await menu('set.next')
   await menu('edit.selectAll')
+  await expect(page.locator('.sp-who')).toBeVisible()
   await page.keyboard.press('a')
   const box = (await chart(page).boundingBox())!
   const at = (x: number, y: number): [number, number] => [box.x + box.width * x, box.y + box.height * y]
@@ -66,10 +67,12 @@ test('gives unsaved work back after the app is killed', async () => {
   await first.page.getByRole('button', { name: 'Create show' }).click()
   await expect(chart(first.page)).toBeVisible()
   await first.menu('edit.selectAll')
+  await expect(first.page.locator('.sp-who')).toBeVisible()
   await first.page.keyboard.press('ArrowUp')
   await expect.poll(() => first.page.evaluate(() => window.desk.listRecovery().then((r) => r.length)), { timeout: 60_000 }).toBe(1)
   const gone = new Promise((done) => first.app.process().once('exit', done))
-  first.app.process().kill('SIGKILL')
+  // On Windows `app.process()` is the shell Playwright starts the app in, so ask the app which process it is.
+  process.kill(await first.app.evaluate(() => process.pid), 'SIGKILL')
   await gone
 
   const { app, page, errors } = await launch(home)

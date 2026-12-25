@@ -1,0 +1,162 @@
+@import '../../src/app/styles/tokens.css';
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next Variable';
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/atkinson.woff2') format('woff2');
+}
+
+/*
+ * The page hangs from the field: --edge is where the ten-yard line falls, set by field.ts, and every column of text
+ * starts there or on the 50. Orange is only ever the count, as in the app.
+ */
+:root {
+  --edge: 10vw;
+  --field: min(62svh, 56vw);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--panel);
+  color: var(--ink);
+  font: 400 18px/1.55 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+h1, h2, h3, p, dl, dd, ol, figure, table { margin: 0; }
+h1, h2 { text-wrap: balance; letter-spacing: -0.012em; }
+h1 { font-size: clamp(32px, 3.7vw, 54px); line-height: 1.06; font-weight: 780; }
+h2 { font-size: clamp(28px, 3vw, 44px); line-height: 1.1; font-weight: 760; }
+p { max-width: 58ch; text-wrap: pretty; }
+a { color: var(--go); text-underline-offset: 3px; }
+a:hover { color: var(--go-2); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: var(--r-s); }
+.away { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── The field and what scrolls under it */
+.field {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--field);
+  background: var(--chart);
+}
+.field canvas { display: block; width: 100%; height: 100%; }
+.start, .words { padding: clamp(22px, 4svh, 48px) var(--edge) 0; }
+.words { padding-bottom: 32px; }
+.start {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  column-gap: 5vw;
+  align-items: start;
+  min-height: calc(100svh - var(--field));
+  padding-bottom: 28px;
+}
+.start .lede { margin-top: 14px; color: var(--ink-2); }
+.button {
+  display: inline-block;
+  padding: 15px 26px;
+  border-radius: var(--r-m);
+  background: var(--go);
+  color: var(--go-ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.button:hover { background: var(--go-2); color: var(--go-ink); }
+.take p { margin-top: 12px; color: var(--ink-2); font-size: 16px; }
+
+.set { height: 170svh; }
+.words {
+  position: sticky;
+  top: var(--field);
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  column-gap: 5vw;
+  align-items: start;
+}
+.words h2 { margin-top: -4px; }
+.words p { color: var(--ink-2); font-size: clamp(17px, 1.4vw, 21px); }
+/* The readout under the app's play button. */
+.now { display: flex; gap: 18px; }
+.now b { min-width: 0.62em; color: var(--now-ink); font-size: clamp(56px, 6.4vw, 92px); font-weight: 800; line-height: 0.8; font-variant-numeric: tabular-nums; }
+.now .count { display: block; margin-top: 10px; color: var(--now-ink); font-size: 16px; font-weight: 640; font-variant-numeric: tabular-nums; }
+
+/* ── The rest of the page */
+main > section { position: relative; z-index: 3; padding: clamp(56px, 9vw, 120px) var(--edge); background: var(--panel); }
+.shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+figcaption { margin-top: 14px; color: var(--ink-2); font-size: 16px; max-width: 70ch; }
+
+main > .quit { padding-top: 0; }
+
+main > .stands { padding-inline: 0; background: var(--ground); color: var(--ink); }
+.stands header { display: grid; grid-template-columns: 1.15fr 1fr; column-gap: 5vw; align-items: end; padding: 0 var(--edge) clamp(24px, 3vw, 40px); }
+.stands header p { color: var(--ink-2); }
+.stands video { display: block; width: min(100%, 150svh); height: auto; margin-inline: auto; aspect-ratio: 16 / 9; background: #05070c; }
+
+.handout { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px 5vw; align-items: start; }
+.handout header { grid-column: 1 / -1; display: grid; gap: 14px; }
+.handout header p { color: var(--ink-2); }
+.card { display: block; width: 100%; height: auto; background: #fff; border: 1px dashed var(--control-line); }
+.phone { width: min(100%, 372px); height: 730px; padding: 9px; border-radius: 42px; background: var(--ink); }
+.phone iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 34px; background: #fff; }
+.phone + figcaption { max-width: 372px; }
+.on-phone { display: none; }
+
+.more { display: grid; gap: clamp(32px, 4vw, 56px); }
+.more dl { display: grid; grid-template-columns: 1.15fr 1fr; gap: 26px 5vw; }
+.more dt { font-weight: 740; font-size: 20px; }
+.more dd { color: var(--ink-2); max-width: 52ch; }
+
+.get { display: grid; gap: 28px; }
+.get table { width: 100%; border-collapse: collapse; }
+.get th, .get td { padding: 14px 16px 14px 0; border-top: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: baseline; }
+.get tr:last-child > * { border-bottom: 1px solid var(--line); }
+.get th { font-weight: 640; }
+.get td:nth-child(2) { color: var(--ink-2); font-size: 16px; white-space: nowrap; }
+.get td:last-child { white-space: nowrap; text-align: right; padding-right: 0; font-weight: 640; }
+.first { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px 5vw; }
+.first h3 { font-size: 20px; font-weight: 740; }
+.first ol { padding-left: 1.3em; margin-top: 8px; color: var(--ink-2); max-width: 48ch; }
+.first li + li { margin-top: 6px; }
+.why { color: var(--ink-2); }
+
+footer { position: relative; z-index: 3; padding: 34px var(--edge) 48px; background: var(--go-2); color: #fff; font-size: 16px; }
+footer nav { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-bottom: 16px; }
+footer a, footer a:hover { color: #fff; }
+footer p { max-width: 78ch; color: #dcebe2; }
+
+@media (max-width: 860px) {
+  body { font-size: 17px; }
+  .start, .words, .stands header, .handout, .more dl, .first { grid-template-columns: 1fr; }
+  .start { row-gap: 22px; align-content: start; }
+  .words { row-gap: 12px; }
+  .words p { margin-top: 0; }
+  .now b { font-size: 60px; }
+  .stands header { row-gap: 12px; }
+  .set { height: 150svh; }
+  .get td:nth-child(2) { display: none; }
+  /* Shrunk to a phone nobody could read them, so show the part that matters. */
+  .shot { height: 420px; object-fit: cover; object-position: left center; }
+  /* A phone inside a phone would swallow the scrolling. */
+  .phone, .on-desk { display: none; }
+  .on-phone { display: inline; }
+  .phone + figcaption { margin-top: 0; font-size: 17px; }
+}
+
+/* With no scripts there is no drill to scroll through. */
+.no-drill { display: none; }
+@media (scripting: none) {
+  .field { height: auto; position: static; padding: 24px var(--edge); }
+  .field canvas, .now .count { display: none; }
+  .no-drill { display: block; font-size: clamp(48px, 12vw, 150px); font-weight: 800; line-height: 1; }
+  .start, .set { min-height: 0; height: auto; padding-bottom: 32px; }
+  .words { position: static; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}

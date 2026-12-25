@@ -1,0 +1,45 @@
+# Installs a published release the way a person would, on every kind of computer it is made for, and runs the app tests on it.
+name: Installers
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: Release to try, required: true, default: v1.0.0 }
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, file: mac-arm64.dmg }
+          - { os: macos-15-intel, file: mac-x64.dmg }
+          - { os: windows-latest, file: windows-x64.exe }
+          - { os: windows-11-arm, file: windows-arm64.exe }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults: { run: { shell: bash } }
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Download and install
+        run: |
+          mkdir installer
+          gh release download ${{ inputs.tag }} --pattern '*-${{ matrix.file }}' --dir installer
+          file=$(ls installer/*)
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -Command "Start-Process -Wait -FilePath '$file' -ArgumentList '/S'"
+            app=$(find "$(cygpath "$LOCALAPPDATA")/Programs" -name 'Horns Up.exe' | head -1)
+            app=$(cygpath -w "$app")
+          else
+            hdiutil attach -nobrowse -mountpoint installer/disk "$file"
+            cp -R 'installer/disk/Horns Up.app' /Applications/
+            app='/Applications/Horns Up.app/Contents/MacOS/Horns Up'
+          fi
+          ls -la "$app"
+          echo "HORNSUP_APP=$app" >> "$GITHUB_ENV"
+      - run: npm run test:app
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: 'installed-${{ matrix.os }}', path: test-results }

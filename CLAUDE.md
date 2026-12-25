@@ -7,6 +7,7 @@ A marching band drill-writing app for Mac and Windows: Electron, TypeScript, Rea
 - `src/main/`, `src/preload/`: Electron. The window reaches the desktop only through `window.desk` (`preload/api.ts`).
 - `src/share/`: files made for other people: PDFs, the phone dot book, video.
 - `src/core/brand.ts`: the only place the product name is written.
+- `site/`: hornsup.freemanmiller.net. Its field is drawn with the app's own code; `npm run site` rebuilds it, and `site/public/` is what gets served.
 
 Rules
 - Distances are 8-to-5 steps, x from the 50 (side 2 positive), y from the front sideline. Time is counts. See the header of `types.ts`.

@@ -7,5 +7,5 @@
     "esModuleInterop": true, "resolveJsonModule": true, "noEmit": true, "types": ["node", "vite/client"],
     "paths": { "@core/*": ["./src/core/*"], "@app/*": ["./src/app/*"], "@share/*": ["./src/share/*"] }
   },
-  "include": ["src", "tests", "electron.vite.config.ts", "vite.web.config.ts", "vitest.config.ts"]
+  "include": ["src", "tests", "site/src", "electron.vite.config.ts", "vite.web.config.ts", "vitest.config.ts"]
 }
