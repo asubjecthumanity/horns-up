@@ -6,7 +6,7 @@ import { outsideLines, refield } from '@core/refield'
 import type { FieldSpec, Limits, Show, Uniform } from '@core/types'
 import { plural, stepInches, tidy } from '@core/words'
 import { ShowPicture } from '@app/people/ShowPicture'
-import { useSettings } from '@app/state/settings'
+import { useSettings, type Settings } from '@app/state/settings'
 import { useStore } from '@app/state/store'
 import { Button, ColorInput, Dialog, Field, NumberInput, Segmented, Select, Switch, TextInput } from '@app/ui/kit'
 import { FIELD_HINTS, FIELD_OPTIONS, type PresetId } from './fields'
@@ -225,7 +225,7 @@ function Stride({ steps }: { steps: number }): ReactNode {
 const ROUNDINGS: [Rounding, string][] = [[1, 'Whole step'], [0.5, 'Half step'], [0.25, 'Quarter step'], [0.125, 'Eighth of a step'], [0.1, 'Tenth of a step'], [0.01, 'Hundredth of a step']]
 
 function AppPage(): ReactNode {
-  const { theme, rounding, set } = useSettings()
+  const { theme, rounding, size, set } = useSettings()
   const field = useStore((s) => s.show.field)
   const example = coordinateOf({ x: -18.63, y: 36.27 }, field, rounding)
   return (
@@ -233,6 +233,9 @@ function AppPage(): ReactNode {
       <p className="quiet-text">These follow you, not the show. Other people who open the show keep their own.</p>
       <Field label="Colors">
         <Segmented label="Colors" value={theme} options={[{ value: 'day', label: 'Day', icon: 'sun' }, { value: 'lot', label: 'Lot at night', icon: 'moon' }, { value: 'system', label: 'Same as the computer' }]} onChange={(v) => set({ theme: v })} />
+      </Field>
+      <Field label="Size of words and buttons">
+        <Segmented label="Size of words and buttons" value={String(size)} options={[{ value: '1', label: 'Normal' }, { value: '1.15', label: 'Large' }, { value: '1.3', label: 'Larger' }, { value: '1.5', label: 'Largest' }]} onChange={(v) => set({ size: Number(v) as Settings['size'] })} />
       </Field>
       <Field label="Round coordinates to the nearest" help={`For example: ${describeX(example, field)}, ${describeY(example)}`}>
         <Select label="Round coordinates to the nearest" value={String(rounding)} options={ROUNDINGS.map(([v, label]) => ({ value: String(v), label }))} onChange={(v) => set({ rounding: Number(v) as Rounding })} />

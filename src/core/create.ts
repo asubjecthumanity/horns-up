@@ -8,8 +8,8 @@ export const emptySet = (name: string, counts: number): DrillSet => ({
 
 /** Section colours were picked to stay apart for the common forms of colour blindness; symbols differ too. */
 export const SECTION_LIBRARY: Omit<Section, 'id'>[] = [
-  { name: 'Piccolo', code: 'P', family: 'woodwind', color: '#7a4fd0', symbol: 'triangleDown', equipment: 'flute' },
-  { name: 'Flute', code: 'F', family: 'woodwind', color: '#7a4fd0', symbol: 'circle', equipment: 'flute' },
+  { name: 'Piccolo', code: 'P', family: 'woodwind', color: '#7a4fd0', symbol: 'diamond', equipment: 'flute' },
+  { name: 'Flute', code: 'F', family: 'woodwind', color: '#7a4fd0', symbol: 'triangleDown', equipment: 'flute' },
   { name: 'Clarinet', code: 'C', family: 'woodwind', color: '#2b6fd6', symbol: 'circle', equipment: 'clarinet' },
   { name: 'Alto sax', code: 'A', family: 'woodwind', color: '#0f8f9c', symbol: 'square', equipment: 'sax' },
   { name: 'Tenor sax', code: 'X', family: 'woodwind', color: '#0f8f9c', symbol: 'diamond', equipment: 'sax' },
@@ -20,7 +20,7 @@ export const SECTION_LIBRARY: Omit<Section, 'id'>[] = [
   { name: 'Baritone', code: 'E', family: 'brass', color: '#8a5a12', symbol: 'hex', equipment: 'baritone' },
   { name: 'Sousaphone', code: 'U', family: 'brass', color: '#3d3d46', symbol: 'pentagon', equipment: 'sousaphone' },
   { name: 'Snare', code: 'S', family: 'percussion', color: '#1c1c22', symbol: 'plus', equipment: 'snare' },
-  { name: 'Tenors', code: 'Q', family: 'percussion', color: '#1c1c22', symbol: 'star', equipment: 'tenors' },
+  { name: 'Tenors', code: 'Q', family: 'percussion', color: '#1c1c22', symbol: 'triangleDown', equipment: 'tenors' },
   { name: 'Bass drum', code: 'D', family: 'percussion', color: '#1c1c22', symbol: 'cross', equipment: 'bass' },
   { name: 'Cymbals', code: 'Y', family: 'percussion', color: '#1c1c22', symbol: 'ring', equipment: 'cymbals' },
   { name: 'Color guard', code: 'G', family: 'guard', color: '#c02a7a', symbol: 'flag', equipment: 'flag' },

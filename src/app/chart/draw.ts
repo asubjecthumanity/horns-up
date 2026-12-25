@@ -79,12 +79,12 @@ export function drawField(ctx: Ctx, cam: ChartCamera, field: FieldSpec, t: Chart
     }
   })
 
-  // Sides, seen from the stands
+  // Sides, seen from the stands. Behind the back line, where no pit, podium or button covers them.
   ctx.fillStyle = t.ink2
   ctx.font = `560 12px ${t.font}`
-  ctx.textBaseline = 'top'
-  const y = cam.toScreen({ x: 0, y: 0 }).y + 8
-  if (y < h - 12) {
+  ctx.textBaseline = 'bottom'
+  const y = cam.toScreen({ x: 0, y: field.depth }).y - 7
+  if (y > 14) {
     ctx.textAlign = 'left'
     ctx.fillText('Side 1', Math.max(10, cam.toScreen({ x: -half, y: 0 }).x), y)
     ctx.textAlign = 'right'
@@ -356,10 +356,10 @@ export function drawGhosts(ctx: Ctx, cam: ChartCamera, points: (Pt | undefined)[
 
 // ───────────────────────── Paths
 
-/** Step size as a colour: calm green at 8-to-5 or smaller, through yellow, to red at 5-to-5. */
+/** Step size as a colour: calm blue at 8-to-5 or smaller, through yellow, to red at 5-to-5. Blue, not green, so colour-blind people can tell the ends apart. */
 export function strideColor(stepsToFive: number): string {
   const k = Math.max(0, Math.min(1, (8 - stepsToFive) / 3))
-  const stops: [number, number, number][] = [[38, 140, 96], [214, 158, 0], [196, 30, 48]]
+  const stops: [number, number, number][] = [[42, 118, 198], [214, 158, 0], [196, 30, 48]]
   const at = k * 2
   const [a, b] = at < 1 ? [stops[0]!, stops[1]!] : [stops[1]!, stops[2]!]
   const u = at < 1 ? at : at - 1

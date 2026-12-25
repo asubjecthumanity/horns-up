@@ -32,7 +32,7 @@ export function ToolHint(): ReactNode {
   else if (tool === 'prop') text = 'Drag out a rectangle the size of the prop.'
   else if ((tool === 'follow' || tool === 'gate') && first) text = 'This tool moves people into a set. Add a set or go to a later one first.'
   else if (n < (tool === 'gate' ? 1 : 2)) text = `Drag around the performers who will ${tool === 'form' ? `stand on the ${FORM_LABELS[formKind].toLowerCase()}` : 'move together'}.`
-  else if (tool === 'form') text = DRAW[formKind]
+  else if (tool === 'form') text = `${DRAW[formKind]} Or press ${window.desk.platform === 'darwin' ? 'Return' : 'Enter'} to place it here.`
   else if (tool === 'follow') text = 'Click the leader, then click along the path. Double-click to finish.'
   else text = 'Click the pivot, then drag around it to swing the line.'
 

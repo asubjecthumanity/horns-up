@@ -5,6 +5,9 @@ import { menus, type MenuItem } from '../core/menus'
 
 const MENUS = menus(process.platform === 'darwin')
 
+/** Alt with the first letter opens a menu on Windows. A Mac would show the mark itself. */
+const top = (label: string): string => (process.platform === 'darwin' ? label : `&${label}`)
+
 const EDIT: MenuItemConstructorOptions[] = []
 
 export function buildMenu(send: (command: string) => void, isDev: boolean): void {
@@ -47,14 +50,14 @@ export function buildMenu(send: (command: string) => void, isDev: boolean): void
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...mac,
-      { label: 'File', submenu: [...MENUS.File.map(item), ...(process.platform === 'darwin' ? [] : [{ type: 'separator' } as const, { role: 'quit' } as const])] },
-      { label: 'Edit', submenu: EDIT },
-      { label: 'Set', submenu: MENUS.Set.map(item) },
-      { label: 'Arrange', submenu: MENUS.Arrange.map(item) },
-      { label: 'View', submenu: [...MENUS.View.map(item), { type: 'separator' }, { role: 'togglefullscreen' }, ...(isDev ? [{ role: 'toggleDevTools' } as const, { role: 'reload' } as const] : [])] },
+      { label: top('File'), submenu: [...MENUS.File.map(item), ...(process.platform === 'darwin' ? [] : [{ type: 'separator' } as const, { role: 'quit' } as const])] },
+      { label: top('Edit'), submenu: EDIT },
+      { label: top('Set'), submenu: MENUS.Set.map(item) },
+      { label: top('Arrange'), submenu: MENUS.Arrange.map(item) },
+      { label: top('View'), submenu: [...MENUS.View.map(item), { type: 'separator' }, { role: 'togglefullscreen' }, ...(isDev ? [{ role: 'toggleDevTools' } as const, { role: 'reload' } as const] : [])] },
       { role: 'windowMenu' },
       {
-        label: 'Help',
+        label: top('Help'),
         submenu: [...MENUS.Help.map(item), { type: 'separator' }, { label: 'Licenses', click: () => void shell.openPath(join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'THIRD-PARTY.txt')) }, ...(process.platform === 'darwin' ? [] : [{ role: 'about' } as const])],
       },
     ]),

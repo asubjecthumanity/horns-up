@@ -241,30 +241,39 @@ export function Popover({ anchor, onClose, children, width, label }: { anchor: R
       top: below ? a.bottom + 4 : Math.max(8, a.top - h - 4),
       width,
     })
+  }, [anchor, width])
+  // Focus waits for the popover to be placed: nothing hidden can take it.
+  const placed = style.visibility !== 'hidden'
+  useLayoutEffect(() => {
+    if (!placed) return
+    const el = ref.current!
     const restore = document.activeElement as HTMLElement | null
     ;(el.querySelector<HTMLElement>('[autofocus], button:not(:disabled), input') ?? el).focus()
-    return () => restore?.focus?.()
-  }, [anchor, width])
+    return () => restore?.focus()
+  }, [placed])
   useEffect(() => {
     const down = (e: PointerEvent): void => {
       const inAnchor = 'current' in anchor && anchor.current?.contains(e.target as Node)
       if (!ref.current?.contains(e.target as Node) && !inAnchor) onClose()
     }
+    // Escape closes the top popover wherever focus is, and nothing under it hears the key.
+    const escape = (e: globalThis.KeyboardEvent): void => {
+      if (e.key !== 'Escape' || [...document.querySelectorAll('.pop')].at(-1) !== ref.current) return
+      e.preventDefault()
+      e.stopPropagation()
+      onClose()
+    }
     window.addEventListener('pointerdown', down, true)
+    window.addEventListener('keydown', escape, true)
     window.addEventListener('blur', onClose)
     return () => {
       window.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('keydown', escape, true)
       window.removeEventListener('blur', onClose)
     }
   }, [anchor, onClose])
   return createPortal(
     <div ref={ref} className="pop" role="dialog" aria-label={label} tabIndex={-1} style={style} onKeyDown={(e) => {
-      if (e.key === 'Escape') {
-        // Without preventDefault the dialog underneath would close as well.
-        e.preventDefault()
-        e.stopPropagation()
-        onClose()
-      }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         const items = [...ref.current!.querySelectorAll<HTMLElement>('.menu-item:not(:disabled)')]
         if (!items.length) return
@@ -281,7 +290,7 @@ export function Popover({ anchor, onClose, children, width, label }: { anchor: R
 
 export type MenuEntry = 'line' | { label: string; run: () => void; icon?: IconName; keys?: string; disabled?: boolean; checked?: boolean; danger?: boolean }
 export function MenuList({ items, onDone }: { items: MenuEntry[]; onDone: () => void }): ReactNode {
-  return items.map((it, i) =>
+  const entries = items.map((it, i) =>
     it === 'line' ? (
       <div key={i} className="menu-line" role="separator" />
     ) : (
@@ -295,6 +304,7 @@ export function MenuList({ items, onDone }: { items: MenuEntry[]; onDone: () => 
       </button>
     ),
   )
+  return <div role="menu">{entries}</div>
 }
 
 /** A button that opens a menu. */
@@ -319,11 +329,13 @@ export function MenuButton({ label, icon, items, text, look = 'quiet' }: { label
 export function Dialog({ title, onClose, children, foot, width = 520 }: { title: string; onClose: () => void; children: ReactNode; foot?: ReactNode; width?: number | string }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => {
+  // A layout effect, because closing hands focus back to where it was only while the dialog is still on the page.
+  useLayoutEffect(() => {
     const el = ref.current!
     el.showModal()
-    // Opening focuses the close button. A field marked data-autofocus is nearly always the better place to start.
-    el.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    // Opening focuses the close button, which is nearly never where someone wants to start.
+    const start = el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>(':is(.dialog-body, .dialog-foot) :is(button, input, select, textarea, [tabindex="0"]):not(:disabled, [tabindex="-1"])')
+    start?.focus()
     return () => el.close()
   }, [])
   return (

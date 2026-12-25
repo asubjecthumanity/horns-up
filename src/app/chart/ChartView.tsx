@@ -6,6 +6,7 @@ import { rotate, smoothPath } from '@core/geometry'
 import { compileShow } from '@core/motion'
 import { labelOf } from '@core/ops'
 import type { Show } from '@core/types'
+import { labelWords } from '@core/words'
 import { atSet, useStore, type Store } from '@app/state/store'
 import { chartCamera as cam } from './camera'
 import { ChartController } from './controller'
@@ -137,9 +138,9 @@ export function ChartView(): ReactNode {
       else cam.panBy(-(e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX), e.shiftKey && !e.deltaX ? 0 : -e.deltaY)
     }
     const key = (e: KeyboardEvent): void => {
-      if (useStore.getState().dialog || (document.activeElement as HTMLElement | null)?.matches('input, textarea, select')) return
+      if (useStore.getState().dialog || document.querySelector('.pop') || (document.activeElement as HTMLElement | null)?.matches('input, textarea, select')) return
       if (e.key === 'Escape') controller.escape()
-      if (e.key === 'Enter' && controller.draft) {
+      if (e.key === 'Enter' && (controller.draft || document.activeElement === el || document.activeElement === document.body)) {
         e.preventDefault()
         controller.enter()
       }
@@ -197,6 +198,7 @@ export function ChartView(): ReactNode {
         }}
       />
       <ToolHint />
+      <Spoken />
       {readout && !menu && (
         <div className="chart-readout" style={{ left: flip ? undefined : readout.x + 18, right: flip ? cam.width - readout.x + 18 : undefined, top: Math.min(readout.y + 18, cam.height - 90) }}>
           <strong>{readout.title}</strong>
@@ -206,6 +208,17 @@ export function ChartView(): ReactNode {
       {menu && <ChartMenu at={menu} onClose={() => setMenu(null)} />}
     </div>
   )
+}
+
+/** Says who is chosen and where they stand, for people who listen to the screen. */
+function Spoken(): ReactNode {
+  const show = useStore((s) => s.show)
+  const ids = useStore((s) => s.selection)
+  const setIndex = useStore((s) => s.setIndex)
+  if (!ids.length) return <p className="visually-hidden" role="status" />
+  const at = ids.length === 1 ? show.sets[setIndex]!.positions[ids[0]!] : undefined
+  const spot = at && coordinateOf(at, show.field)
+  return <p className="visually-hidden" role="status">{labelWords(show, ids)} selected{spot ? `. ${describeX(spot, show.field)}, ${describeY(spot)}` : ''}</p>
 }
 
 function paintScene(ctx: CanvasRenderingContext2D, s: Store, c: ChartController): void {

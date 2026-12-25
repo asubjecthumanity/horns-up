@@ -42,10 +42,11 @@ export function drawPicture(ctx: CanvasRenderingContext2D, cam: ChartCamera, { s
     const { x, y } = spots[i]!
     ctx.globalAlpha = alpha
     symbolPath(ctx, s.symbol, x, y, size)
-    ctx.fillStyle = s.vacant ? t.chart : onGround(s.color, t.dark)
+    const hollow = s.vacant || s.symbol === 'ring'
+    ctx.fillStyle = hollow ? t.chart : onGround(s.color, t.dark)
     ctx.fill()
-    ctx.strokeStyle = s.vacant ? onGround(s.color, t.dark) : t.chart
-    ctx.lineWidth = s.vacant ? 2 : 1.25
+    ctx.strokeStyle = hollow ? onGround(s.color, t.dark) : t.chart
+    ctx.lineWidth = s.vacant ? 2 : hollow ? size * 0.42 : 1.25
     ctx.stroke()
     ctx.globalAlpha = 1
   }

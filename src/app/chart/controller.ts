@@ -409,8 +409,33 @@ export class ChartController {
     this.setReadout()
   }
 
+  /** Finishes a shape being clicked out. With nothing begun, puts the chosen shape or prop where the people are. */
   enter(): void {
-    if (this.draft?.kind === 'form' || this.draft?.kind === 'follow') this.finishClicks()
+    const s = get()
+    if (this.draft) {
+      if (this.draft.kind === 'form' || this.draft.kind === 'follow') this.finishClicks()
+    } else if (s.tool === 'prop') {
+      this.draft = { kind: 'prop', from: { x: 0, y: s.show.field.depth / 3 }, to: { x: 0, y: s.show.field.depth / 3 } }
+      this.finishDrag({ shiftKey: false, metaKey: false, ctrlKey: false })
+    } else if (s.tool === 'form' && s.selection.length >= this.least()) this.commitForm(this.blankForm(this.pointsHere(s.formKind)))
+  }
+
+  /** The chosen shape, two steps apart, around the middle of the people who will stand on it. */
+  private pointsHere(kind: FormKind): Pt[] {
+    const { show, setIndex, selection, snap } = get()
+    const { positions } = show.sets[setIndex]!
+    const b = bounds(selection.flatMap((id) => positions[id] ?? []))
+    const grid = snap || 1
+    const c = { x: Math.round((b.minX + b.maxX) / 2 / grid) * grid, y: Math.round((b.minY + b.maxY) / 2 / grid) * grid }
+    const n = selection.length
+    const across = kind === 'block' ? this.blankForm([]).files! : n
+    const half = Math.min(Math.max(2, across - 1), show.field.width / 2 - Math.abs(c.x), show.field.width / 2)
+    const a = { x: c.x - half, y: c.y }
+    const z = { x: c.x + half, y: c.y }
+    if (kind === 'curve' || kind === 'freehand') return this.pointsFor('arc', a, z, [])
+    if (kind === 'line' || kind === 'arc' || kind === 'block') return this.pointsFor(kind, a, z, [])
+    const r = Math.max(3, Math.min(n / Math.PI, show.field.depth / 3))
+    return this.pointsFor(kind, c, kind === 'ellipse' ? { x: c.x + r * 1.4, y: c.y + r * 0.8 } : { x: c.x, y: c.y - r }, [])
   }
 
   /** Where the dragged dot is now, for drawing guides from it. */
@@ -530,7 +555,7 @@ export class ChartController {
     this.redraw()
   }
 
-  private finishDrag(e: PointerEvent): void {
+  private finishDrag(e: Pick<PointerEvent, 'shiftKey' | 'metaKey' | 'ctrlKey'>): void {
     const d = this.draft
     const s = get()
     if (!d) return

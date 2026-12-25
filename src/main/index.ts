@@ -1,13 +1,16 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, session, shell, type OpenDialogOptions } from 'electron'
-import { APP_NAME, FILE_EXT } from '../core/brand'
+import { APP_ID, APP_NAME, FILE_EXT } from '../core/brand'
 import * as files from './files'
 import { applyMenuState, buildMenu } from './menu'
 
+const LEAST = { width: 960, height: 620 }
 const isDev = !!process.env.ELECTRON_RENDERER_URL
 // Tests point this at an empty folder so they never touch a real person's shows.
 if (process.env.DRILL_USER_DATA) app.setPath('userData', process.env.DRILL_USER_DATA)
 app.setName(APP_NAME)
+// Without it Windows shows the app twice on the taskbar once it is pinned.
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
 
 let win: BrowserWindow | null = null
 let closeAllowed = false
@@ -32,8 +35,8 @@ function createWindow(): void {
   win = new BrowserWindow({
     width: Math.min(1520, area.width),
     height: Math.min(960, area.height),
-    minWidth: 960,
-    minHeight: 620,
+    minWidth: LEAST.width,
+    minHeight: LEAST.height,
     show: false,
     title: APP_NAME,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#22252a' : '#e6ebe7',
@@ -137,6 +140,15 @@ function register(): void {
         win.webContents.send('open-path', path)
       }
     }
+  })
+  ipcMain.on('window:size', (_e, times: number) => {
+    if (!win || !(times >= 1 && times <= 1.5)) return
+    win.webContents.setZoomFactor(times)
+    const area = screen.getDisplayMatching(win.getBounds()).workAreaSize
+    const [width, height] = win.getSize() as [number, number]
+    const least = { width: Math.min(area.width, Math.round(LEAST.width * times)), height: Math.min(area.height, Math.round(LEAST.height * times)) }
+    win.setMinimumSize(least.width, least.height)
+    if (width < least.width || height < least.height) win.setSize(Math.max(width, least.width), Math.max(height, least.height))
   })
   ipcMain.on('window:answer-close', (_e, close: boolean) => {
     if (!close) {

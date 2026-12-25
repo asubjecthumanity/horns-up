@@ -16,7 +16,6 @@
 .cs-cell { display: block; width: 100%; min-height: 29px; padding: 5px 8px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--ink); font: inherit; line-height: 1.4; resize: none; overflow: hidden; field-sizing: content; }
 .cs-cell:hover:not(:disabled) { border-color: var(--control-line); background: var(--paper); }
 .cs-cell:focus { border-color: var(--go); outline: 1px solid var(--go); background: var(--paper); }
-.cs-cell::placeholder { color: var(--ink-3); }
 .cs-name .cs-cell { font-weight: 700; }
 .cs [data-subset='true'] .cs-name .cs-cell { padding-left: 16px; font-weight: 520; }
 .cs-num .cs-cell { text-align: right; }

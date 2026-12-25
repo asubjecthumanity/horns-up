@@ -10,9 +10,11 @@ export interface Settings {
   trackHeight: number
   /** Clicks heard before playback starts. */
   countOff: 0 | 4 | 8
+  /** How large the interface is drawn. 1 is normal. */
+  size: 1 | 1.15 | 1.3 | 1.5
 }
 
-const DEFAULTS: Settings = { theme: 'day', rounding: 0.25, toured: false, trackHeight: 172, countOff: 0 }
+const DEFAULTS: Settings = { theme: 'day', rounding: 0.25, toured: false, trackHeight: 172, countOff: 0, size: 1 }
 
 export const useSettings = create<Settings & { set: (patch: Partial<Settings>) => void }>((set) => ({
   ...DEFAULTS,
@@ -27,16 +29,25 @@ export async function loadSettings(): Promise<void> {
   useSettings.setState(Object.fromEntries(Object.entries(saved).filter(([k]) => k in DEFAULTS)))
 }
 
-/** Applies the theme now and keeps it right when the system switches. */
-export function startTheme(): () => void {
+/** Applies the theme and the interface size now, and keeps the theme right when the system switches. */
+export function startLooks(): () => void {
   const dark = window.matchMedia('(prefers-color-scheme: dark)')
   const apply = (): void => {
     const { theme } = useSettings.getState()
     document.documentElement.dataset.theme = theme === 'system' ? (dark.matches ? 'lot' : 'day') : theme
   }
+  let size = 1
+  const resize = (): void => {
+    const wanted = useSettings.getState().size
+    if (wanted !== size) window.desk.setSize((size = wanted))
+  }
   apply()
+  resize()
   dark.addEventListener('change', apply)
-  const stop = useSettings.subscribe(apply)
+  const stop = useSettings.subscribe(() => {
+    apply()
+    resize()
+  })
   return () => {
     dark.removeEventListener('change', apply)
     stop()

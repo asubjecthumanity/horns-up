@@ -18,7 +18,7 @@ export function ChartMenu({ at, onClose }: { at: { x: number; y: number }; onClo
         { label: 'Snap to grid', icon: 'snap', keys: 'Mod+G', run: () => run('arrange.snap') },
         { label: 'Cover and dress', icon: 'block', keys: 'Mod+D', disabled: n < 2, run: () => run('arrange.cover') },
         { label: 'Spread evenly', icon: 'spread', keys: 'Mod+E', disabled: n < 3, run: () => run('arrange.distribute') },
-        { label: 'Mirror across the 50', icon: 'mirror', keys: 'Mod+M', run: () => run('arrange.mirror') },
+        { label: 'Mirror across the 50', icon: 'mirror', keys: 'Mod+Shift+M', run: () => run('arrange.mirror') },
         { label: 'Find the easiest paths', icon: 'shuffle', keys: 'Mod+Shift+A', disabled: s.setIndex === 0 || n < 2, run: () => run('arrange.assign') },
         'line',
         { label: 'Go back to where they were last set', icon: 'undo', disabled: s.setIndex === 0, run: () => s.apply('Hold from last set', (show) => ops.copyPositionsTo(show, s.setIndex - 1, [s.setIndex], s.selection)) },

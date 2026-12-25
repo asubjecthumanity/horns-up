@@ -26,7 +26,6 @@
 .pp-label:hover { background: var(--sunk); }
 .pp-row[data-on='true'] .pp-label { color: var(--go); }
 .pp-name { min-width: 0; height: 24px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--r-s); background: transparent; text-overflow: ellipsis; }
-.pp-name::placeholder { color: var(--ink-3); }
 .pp-name:hover { border-color: var(--control-line); }
 .pp-name:focus-visible { border-color: var(--go); background: var(--paper); outline-offset: -1px; }
 .pp-more { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 26px; height: 24px; padding: 0 6px; border: 0; border-radius: var(--r-s); background: none; color: var(--ink-2); }

@@ -64,7 +64,7 @@ These are on the Arrange menu, and in the right-click menu of the chart when peo
 
 - **Cover and dress** (Cmd+D) straightens rows and files.
 - **Spread evenly** (Cmd+E) makes the gaps equal.
-- **Mirror across the 50** (Cmd+M) flips the selection to the other side.
+- **Mirror across the 50** (Cmd+Shift+M) flips the selection to the other side.
 - **Snap to grid** (Cmd+G) puts everyone on whole steps, or whatever grid you chose.
 
 You can copy spots from one set with Cmd+C and paste them into another with Cmd+V.

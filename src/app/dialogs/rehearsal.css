@@ -16,7 +16,7 @@
 
 .rh-top { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s4); padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); background: var(--panel); }
 /* Room for the window buttons on a Mac. */
-.rh-top { padding-left: 88px; }
+.rh[data-platform='darwin'] .rh-top { padding-left: 88px; }
 .rh-title { flex: 1; font-size: var(--t-l); font-weight: 640; }
 .rh-top .field { width: auto; }
 

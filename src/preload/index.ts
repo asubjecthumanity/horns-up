@@ -30,6 +30,7 @@ const api: DeskApi = {
   readBackup: call('backup:read'),
   getSettings: call('settings:get'),
   setSettings: call('settings:set'),
+  setSize: (times) => ipcRenderer.send('window:size', times),
   setDocumentState: (state) => ipcRenderer.send('window:document', state),
   ask: call('dialog:ask'),
   onMenu: listen<[string]>('menu'),

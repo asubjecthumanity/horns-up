@@ -44,9 +44,9 @@ win:
     - { target: nsis, arch: [x64, arm64] }
   artifactName: Coverdown-${version}-windows-${arch}.${ext}
 nsis:
+  # No choice of folder: uninstalling empties the folder the app is in, whatever else someone keeps there.
   oneClick: false
   perMachine: false
-  allowToChangeInstallationDirectory: true
   buildUniversalInstaller: false
   createDesktopShortcut: true
   shortcutName: Coverdown

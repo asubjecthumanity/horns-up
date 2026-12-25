@@ -179,8 +179,8 @@ const Row = memo(function Row({ index, rows, onType, onPaste, onGo, onEnter, sta
       <td className="cs-act">
         {!blank && (
           <span>
-            <IconButton icon="add" label="Add a set after this one" keys="Mod+Enter" tabIndex={-1} tipSide="top" onClick={() => onAdd(index)} />
-            <IconButton icon="trash" label="Delete this set" keys="Mod+Backspace" tabIndex={-1} tipSide="top" disabled={rows < 3} onClick={() => onRemove(index)} />
+            <IconButton icon="add" label={`Add a set after ${text.name}`} keys="Mod+Enter" tabIndex={-1} tipSide="top" onClick={() => onAdd(index)} />
+            <IconButton icon="trash" label={`Delete set ${text.name}`} keys="Mod+Backspace" tabIndex={-1} tipSide="top" disabled={rows < 3} onClick={() => onRemove(index)} />
           </span>
         )}
       </td>

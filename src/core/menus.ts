@@ -45,7 +45,7 @@ export const menus = (mac: boolean) => ({
     ['Spread evenly', 'arrange.distribute', 'CmdOrCtrl+E'],
     ['Line up front to back', 'arrange.alignX'],
     ['Line up side to side', 'arrange.alignY'],
-    ['Mirror across the 50', 'arrange.mirror', 'CmdOrCtrl+M'],
+    ['Mirror across the 50', 'arrange.mirror', 'CmdOrCtrl+Shift+M'],
     'line',
     ['Turn 90° right', 'arrange.rotateRight'],
     ['Turn 90° left', 'arrange.rotateLeft'],

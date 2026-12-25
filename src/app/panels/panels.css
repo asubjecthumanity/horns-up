@@ -188,4 +188,3 @@
 .sp-step[aria-current] { background: var(--now-soft); font-weight: 640; }
 .sp-step[aria-current] > span:last-child { color: var(--now-ink); }
 
-.sp ::placeholder { color: var(--ink-3); opacity: 1; }

@@ -6,7 +6,7 @@ import { Editor } from './Editor'
 import { StartScreen } from './screens/StartScreen'
 import { startCommandServices } from './state/commands'
 import { startDocumentServices } from './state/documents'
-import { loadSettings, startTheme } from './state/settings'
+import { loadSettings, startLooks } from './state/settings'
 import { useStore } from './state/store'
 import { Toasts } from './ui/Toasts'
 
@@ -19,7 +19,7 @@ export function App(): ReactNode {
   }, [])
   useEffect(() => {
     if (!ready) return
-    const stops = [startTheme(), startCommandServices(), startDocumentServices(), bindPlayerToStore()]
+    const stops = [startLooks(), startCommandServices(), startDocumentServices(), bindPlayerToStore()]
     return () => stops.forEach((stop) => stop())
   }, [ready])
   if (!ready) return null

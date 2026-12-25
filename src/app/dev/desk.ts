@@ -42,6 +42,7 @@ const desk: DeskApi = {
   readBackup: async () => new Uint8Array(),
   getSettings: async () => JSON.parse(localStorage.getItem('settings') ?? '{}') as Record<string, unknown>,
   setSettings: async (patch) => localStorage.setItem('settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('settings') ?? '{}'), ...patch })),
+  setSize: noop,
   setDocumentState: noop,
   ask: async ({ message, buttons }) => (window.confirm(`${message}\n\nOK = ${buttons[0]}`) ? 0 : buttons.length - 1),
   onMenu: () => noop,

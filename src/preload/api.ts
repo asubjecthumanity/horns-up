@@ -37,6 +37,8 @@ export interface DeskApi {
   readBackup: (path: string, id: string) => Promise<Uint8Array>
   getSettings: () => Promise<Record<string, unknown>>
   setSettings: (patch: Record<string, unknown>) => Promise<void>
+  /** 1 is normal. Enlarges the whole interface, and the smallest window with it. */
+  setSize: (times: number) => void
   setDocumentState: (state: { title: string; path: string | null; dirty: boolean }) => void
   /** Native yes/no/cancel question. Returns the index of the button pressed. */
   ask: (opts: { message: string; detail?: string; buttons: string[]; cancelId?: number; destructive?: boolean }) => Promise<number>

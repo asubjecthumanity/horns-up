@@ -253,7 +253,7 @@ export function startCommandServices(): () => void {
   }
   const onKey = (e: KeyboardEvent): void => {
     const s = get()
-    if (s.screen !== 'editor' || typing() || s.dialog || document.querySelector('dialog[open]')) return
+    if (s.screen !== 'editor' || typing() || s.dialog || document.querySelector('dialog[open], .pop')) return
     const plain = !e.metaKey && !e.ctrlKey && !e.altKey
     // Buttons keep Space and Enter for themselves only when reached by keyboard.
     if (e.key === ' ' && plain && (!tabbedTo || document.activeElement !== tabbedTo)) {
@@ -281,6 +281,15 @@ export function startCommandServices(): () => void {
       tool()
     }
   }
+  // Alt held during a drag means "ignore the grid". Letting go of it must not open the Windows menu bar.
+  let altInHand = false
+  const onDown = (e: PointerEvent): void => void (altInHand = e.altKey)
+  const onAlt = (e: KeyboardEvent): void => {
+    if (e.key !== 'Alt') return
+    if (e.type === 'keydown') altInHand ||= document.querySelector('.chart-canvas:active') !== null
+    if (altInHand) e.preventDefault()
+    if (e.type === 'keyup') altInHand = false
+  }
   // Copy and paste arrive from the Edit menu as clipboard events, so text fields keep working untouched.
   const onCopy = (e: ClipboardEvent): void => {
     if (get().screen === 'editor' && !typing() && !document.querySelector('dialog[open]') && !window.getSelection()?.toString() && copySpots()) e.preventDefault()
@@ -291,6 +300,9 @@ export function startCommandServices(): () => void {
   document.addEventListener('copy', onCopy)
   document.addEventListener('paste', onPaste)
   window.addEventListener('keydown', onKey)
+  window.addEventListener('pointerdown', onDown, true)
+  window.addEventListener('keydown', onAlt)
+  window.addEventListener('keyup', onAlt)
   document.addEventListener('focusin', onFocus)
   const stopMenu = window.desk.onMenu((command) => {
     // While someone is typing, undo and select-all belong to the text.
@@ -305,6 +317,9 @@ export function startCommandServices(): () => void {
     document.removeEventListener('copy', onCopy)
     document.removeEventListener('paste', onPaste)
     window.removeEventListener('keydown', onKey)
+    window.removeEventListener('pointerdown', onDown, true)
+    window.removeEventListener('keydown', onAlt)
+    window.removeEventListener('keyup', onAlt)
     document.removeEventListener('focusin', onFocus)
     stopMenu()
   }

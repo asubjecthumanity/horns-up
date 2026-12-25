@@ -5,7 +5,18 @@ import type { Media, Show } from '@core/types'
 import { isDirty, useStore } from './store'
 
 const FILTER = [{ name: `${APP_NAME} show`, extensions: [FILE_EXT] }]
-const message = (e: unknown): string => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e))
+/** What the disk said, in words that suggest what to do. */
+const DISK: [RegExp, string][] = [
+  [/\b(EACCES|EPERM|EROFS)\b/, 'This folder does not let the app change its files, or another program has the file open.'],
+  [/\bEBUSY\b/, 'Another program has the file open.'],
+  [/\bENOSPC\b/, 'The disk is full.'],
+  [/\bENOENT\b/, 'The folder is no longer there.'],
+  [/\b(EIO|ENXIO|ENODEV|ETIMEDOUT|EHOSTDOWN)\b/, 'The drive stopped answering. It may have been unplugged.'],
+]
+export function message(e: unknown): string {
+  const text = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)
+  return DISK.find(([code]) => code.test(text))?.[1] ?? text
+}
 const fileSafe = (s: string): string => s.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Untitled show'
 
 /** Returns true when it is fine to let go of the current show. */
@@ -35,7 +46,7 @@ export async function saveShow(asNew = false): Promise<boolean> {
   try {
     await window.desk.writeFile(target, packShow(show, usedMedia(show, media)))
   } catch (e) {
-    toast(`The show could not be saved: ${message(e)}. Try another folder with Save as.`, 'bad', { label: 'Save as…', run: () => void saveShow(true) })
+    toast(`The show is not saved. ${message(e)} Try again, or save it somewhere else.`, 'bad', { label: 'Save as…', run: () => void saveShow(true) })
     return false
   }
   markSaved(target, show)
@@ -61,9 +72,26 @@ export async function openShow(path?: string): Promise<void> {
     useStore.getState().load({ ...doc, path: file.path })
     await window.desk.addRecent(file.path)
   } catch (e) {
-    if (path && /ENOENT/.test(message(e))) toast('That show is not where it was. It may have been moved, renamed or deleted.', 'bad', { label: 'Look for it…', run: () => void openShow() })
+    if (path && /ENOENT/.test(String(e))) toast('That show is not where it was. It may have been moved, renamed or deleted.', 'bad', { label: 'Look for it…', run: () => void openShow() })
     else toast(message(e), 'bad')
     if (path) await window.desk.forgetRecent(path)
+  }
+}
+
+/** A file dropped on the window. */
+export async function openDropped(file: File): Promise<void> {
+  const { toast } = useStore.getState()
+  if (!file.name.toLowerCase().endsWith(`.${FILE_EXT}`)) {
+    toast(`${file.name} is not a ${APP_NAME} show. Drill from other programs can be imported.`, 'info', { label: 'Import…', run: () => useStore.getState().setUi({ dialog: { kind: 'import' } }) })
+    return
+  }
+  const path = window.desk.pathOf(file)
+  if (path) return openShow(path)
+  try {
+    const doc = unpackShow(new Uint8Array(await file.arrayBuffer()))
+    if (await settleUnsaved()) useStore.getState().load({ ...doc, path: null, dirty: true })
+  } catch (e) {
+    toast(message(e), 'bad')
   }
 }
 
@@ -91,7 +119,7 @@ export async function openBackup(path: string, id: string): Promise<void> {
   }
 }
 
-/** Keeps the crash copy fresh, the window title right, and answers close requests. Returns a stop function. */
+/** Keeps the crash copy fresh, the window title right, takes dropped files, and answers close requests. Returns a stop function. */
 export function startDocumentServices(): () => void {
   let timer = 0
   let written: Show | null = null
@@ -127,6 +155,18 @@ export function startDocumentServices(): () => void {
     window.desk.setDocumentState(state)
   }
   report()
+  // Panels and dialogs that want a file take it first. Anything else dropped on the window is meant to be opened.
+  const over = (e: DragEvent): void => {
+    if (!e.defaultPrevented && e.dataTransfer?.types.includes('Files')) e.preventDefault()
+  }
+  const drop = (e: DragEvent): void => {
+    const file = e.dataTransfer?.files[0]
+    if (e.defaultPrevented || !file) return
+    e.preventDefault()
+    if (!document.querySelector('dialog[open]')) void openDropped(file)
+  }
+  window.addEventListener('dragover', over)
+  window.addEventListener('drop', drop)
   const stops = [
     useStore.subscribe((s, before) => {
       if (s.show !== before.show && s.show) schedule(3000)
@@ -137,6 +177,8 @@ export function startDocumentServices(): () => void {
   ]
   return () => {
     window.clearTimeout(timer)
+    window.removeEventListener('dragover', over)
+    window.removeEventListener('drop', drop)
     stops.forEach((stop) => stop())
   }
 }

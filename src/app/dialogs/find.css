@@ -1,5 +1,4 @@
 .find-box { min-height: 38px; margin-top: 3px; font-size: var(--t-m); }
-.find-box::placeholder { color: var(--ink-3); opacity: 1; }
 /* A fixed height, so the dialog does not jump about while typing. */
 .find-results { height: 292px; margin-top: var(--s2); overflow: auto; }
 .find-list { display: grid; }

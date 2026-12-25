@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { APP_NAME, FILE_EXT } from '@core/brand'
-import { unpackShow } from '@core/package'
 import { run } from '@app/state/commands'
-import { openShow, recoverShow } from '@app/state/documents'
+import { openDropped, openShow, recoverShow } from '@app/state/documents'
 import { useSettings } from '@app/state/settings'
 import { useStore } from '@app/state/store'
 import { Button, IconButton } from '@app/ui/kit'
@@ -54,19 +53,7 @@ export function StartScreen(): ReactNode {
     e.preventDefault()
     setOver(false)
     const file = e.dataTransfer.files[0]
-    if (!file) return
-    const { toast, load } = useStore.getState()
-    if (!file.name.toLowerCase().endsWith(`.${FILE_EXT}`)) {
-      toast(`${file.name} is not a ${APP_NAME} show. Drill from other programs can be imported.`, 'bad', { label: 'Import…', run: () => run('file.import') })
-      return
-    }
-    const path = window.desk.pathOf(file)
-    if (path) return open(openShow(path))
-    try {
-      load({ ...unpackShow(new Uint8Array(await file.arrayBuffer())), path: null, dirty: true })
-    } catch (error) {
-      toast(error instanceof Error ? error.message : String(error), 'bad')
-    }
+    if (file) await open(openDropped(file))
   }
 
   const fresh = shelf && !shelf.recents.length

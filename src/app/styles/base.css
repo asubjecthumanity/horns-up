@@ -109,11 +109,12 @@ select.input {
 .field.row { grid-template-columns: 1fr auto; align-items: center; gap: var(--s2); }
 .field.row > .field-label { font-size: var(--t-s); color: var(--ink); font-weight: 400; }
 
+::placeholder { color: var(--ink-3); opacity: 1; }
 .number { position: relative; display: flex; align-items: stretch; }
-.number .input { padding-right: 34px; }
-.number .unit { position: absolute; right: 24px; top: 0; bottom: 0; display: grid; place-items: center; font-size: var(--t-xs); color: var(--ink-3); pointer-events: none; }
-.number.has-unit .input { padding-right: 60px; }
-.number .steps { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 19px; display: grid; }
+.number .input { padding-right: 38px; }
+.number .unit { position: absolute; right: 28px; top: 0; bottom: 0; display: grid; place-items: center; font-size: var(--t-xs); color: var(--ink-3); pointer-events: none; }
+.number.has-unit .input { padding-right: 64px; }
+.number .steps { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 24px; display: grid; }
 .number .steps button { border: 0; background: transparent; padding: 0; display: grid; place-items: center; color: var(--ink-3); }
 .number .steps button:hover { color: var(--ink); background: var(--sunk); }
 
@@ -155,6 +156,7 @@ dialog.dialog::backdrop { background: rgb(12 18 15 / 0.42); }
 .toast.bad { background: var(--stop); color: var(--paper); }
 [data-theme='lot'] .toast.bad { color: #1d0508; }
 .toast button { border: 0; background: transparent; color: inherit; font-weight: 640; text-decoration: underline; text-underline-offset: 3px; padding: 2px 4px; }
+.toast .toast-close { display: grid; place-items: center; width: 24px; height: 24px; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 
 /* Panel building blocks */

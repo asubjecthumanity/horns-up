@@ -89,7 +89,7 @@ export function Rehearsal({ onClose }: { onClose: () => void }): ReactNode {
 
   return (
     <dialog
-      ref={root} className="rh" data-theme={light} aria-label="Rehearsal" tabIndex={-1} onKeyDown={onKey}
+      ref={root} className="rh" data-platform={window.desk.platform} data-theme={light} aria-label="Rehearsal" tabIndex={-1} onKeyDown={onKey}
       onCancel={(e) => {
         e.preventDefault()
         onClose()
