@@ -4,7 +4,7 @@ import { ChartCamera } from '@app/chart/camera'
 import { drawField, symbolPath } from '@app/chart/draw'
 import { chartTheme, onGround } from '@app/chart/theme'
 import { useSettings } from '@app/state/settings'
-import { script, SCRIPT_HEIGHT, SCRIPT_WIDTH } from './script'
+import { script, SCRIPT_HEIGHT, SCRIPT_TAIL, SCRIPT_WIDTH } from './script'
 
 const MARCH = 2600
 /** The band marches on once per launch. Coming back from a show, the name already stands there. */
@@ -46,7 +46,8 @@ export function OpeningField({ onLayout }: { onLayout: (g: Ground) => void }): R
       cam.cy = (sideline - h / 2) / cam.scale
       k = 128 / SCRIPT_WIDTH
       const deep = Math.min(field.depth, sideline / cam.scale)
-      base = Math.max(18, deep * 0.53 - (SCRIPT_HEIGHT * k) / 2)
+      // The tail counts too, or it lands on the yard numbers.
+      base = Math.max(18, deep * 0.53 - ((SCRIPT_HEIGHT - SCRIPT_TAIL) * k) / 2)
       for (const c of [el, ground]) {
         c.width = Math.round(w * dpr)
         c.height = Math.round(h * dpr)

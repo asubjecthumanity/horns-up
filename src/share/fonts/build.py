@@ -75,8 +75,8 @@ def rename(font, style):
     for record in list(font['name'].names):
         if record.nameID not in (0, 13, 14):
             font['name'].removeNames(nameID=record.nameID)
-    family = 'Coverdown Print'
-    for name_id, text in {1: f'{family} {style.title()}', 2: 'Regular', 3: f'{family} {style}', 4: f'{family} {style.title()}', 6: f'CoverdownPrint-{style.title()}'}.items():
+    family = 'Horns Up Print'
+    for name_id, text in {1: f'{family} {style.title()}', 2: 'Regular', 3: f'{family} {style}', 4: f'{family} {style.title()}', 6: f'HornsUpPrint-{style.title()}'}.items():
         font['name'].setName(text, name_id, 3, 1, 0x409)
 
 

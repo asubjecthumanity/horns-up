@@ -1,8 +1,8 @@
-# Coverdown
+# Horns Up
 
 Free drill writing software for marching bands, on Mac and Windows. No account, no subscription, and it works with no internet.
 
-You draw a set, say how many counts it takes to get there, and Coverdown works out who walks where. It shows the move on the chart and from the stands, tells you when a step is too big or two people will bump, and prints dot cards that match.
+You draw a set, say how many counts it takes to get there, and Horns Up works out who walks where. It shows the move on the chart and from the stands, tells you when a step is too big or two people will bump, and prints dot cards that match.
 
 ## What it does
 
@@ -20,7 +20,7 @@ The [manual](docs/MANUAL.md) covers all of it. It is also in the app, under Help
 
 ## Install
 
-**Mac** (macOS 13 or later, Apple silicon or Intel): open the `.dmg` and drag Coverdown to Applications. The app is not signed with an Apple certificate yet, so the first time you open it, macOS will refuse. Go to System Settings, Privacy and Security, and choose Open Anyway.
+**Mac** (macOS 13 or later, Apple silicon or Intel): open the `.dmg` and drag Horns Up to Applications. The app is not signed with an Apple certificate yet, so the first time you open it, macOS will refuse. Go to System Settings, Privacy and Security, and choose Open Anyway.
 
 **Windows** 10 or 11: run the `.exe`. It is not signed yet either, so Windows may show a blue "Windows protected your PC" box. Choose More info, then Run anyway.
 

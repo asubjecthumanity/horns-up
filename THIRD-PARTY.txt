@@ -1,4 +1,4 @@
-Coverdown is built with the work below. Electron and Chromium, which run the app, ship
+Horns Up is built with the work below. Electron and Chromium, which run the app, ship
 their own notices beside it in LICENSE.electron.txt and LICENSES.chromium.html.
 
 ==============================================================================

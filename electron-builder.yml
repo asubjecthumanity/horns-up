@@ -1,5 +1,5 @@
-appId: net.freemanmiller.coverdown
-productName: Coverdown
+appId: net.freemanmiller.hornsup
+productName: Horns Up
 copyright: Copyright © 2026 Freeman Miller
 directories:
   output: dist
@@ -14,12 +14,12 @@ npmRebuild: false
 asar: true
 electronLanguages: [en, en-US, en_US]
 fileAssociations:
-  - ext: coverdown
-    name: Coverdown show
-    description: Coverdown marching band show
+  - ext: hornsup
+    name: Horns Up show
+    description: Horns Up marching band show
     role: Editor
     icon: resources/icon
-    mimeType: application/vnd.coverdown.show
+    mimeType: application/vnd.hornsup.show
 mac:
   category: public.app-category.music
   icon: resources/icon.icns
@@ -29,11 +29,11 @@ mac:
   notarize: false
   target:
     - { target: dmg, arch: [arm64, x64] }
-  artifactName: Coverdown-${version}-mac-${arch}.${ext}
+  artifactName: Horns-Up-${version}-mac-${arch}.${ext}
   extendInfo:
     NSHumanReadableCopyright: Copyright © 2026 Freeman Miller. MIT license.
 dmg:
-  title: Coverdown
+  title: Horns Up
   contents:
     - { x: 150, y: 190 }
     - { x: 390, y: 190, type: link, path: /Applications }
@@ -42,13 +42,13 @@ win:
   icon: resources/icon.ico
   target:
     - { target: nsis, arch: [x64, arm64] }
-  artifactName: Coverdown-${version}-windows-${arch}.${ext}
+  artifactName: Horns-Up-${version}-windows-${arch}.${ext}
 nsis:
   # No choice of folder: uninstalling empties the folder the app is in, whatever else someone keeps there.
   oneClick: false
   perMachine: false
   buildUniversalInstaller: false
   createDesktopShortcut: true
-  shortcutName: Coverdown
+  shortcutName: Horns Up
 toolsets:
   nsis: 1.2.1

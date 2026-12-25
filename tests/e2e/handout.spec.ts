@@ -16,7 +16,7 @@ test.beforeAll(async () => {
   running = await launch(home)
   await running.menu('help.sample')
   await running.page.getByRole('button', { name: 'Not now' }).click()
-  const copy = join(home, 'sample.coverdown')
+  const copy = join(home, 'sample.hornsup')
   await answerFiles(running.app, copy)
   await running.menu('file.saveAs')
   await expect.poll(() => existsSync(copy)).toBe(true)
@@ -139,7 +139,7 @@ function sameDots(show: Show, off: number): void {
 test('reads its own cards and spreadsheet back, dot for dot', async () => {
   const [cards, sheet] = [await print('Dot cards', 'back.pdf'), await print('Data', 'back.csv')]
   // Paper is rounded to a quarter step, and finding the lines and arcs again may use up as much once more.
-  sameDots(await bringIn(cards, 'from-cards.coverdown'), 0.36)
-  sameDots(await bringIn(sheet, 'from-sheet.coverdown'), 0.36)
+  sameDots(await bringIn(cards, 'from-cards.hornsup'), 0.36)
+  sameDots(await bringIn(sheet, 'from-sheet.hornsup'), 0.36)
   expect(running.errors).toEqual([])
 })

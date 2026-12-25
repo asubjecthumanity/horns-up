@@ -9,7 +9,7 @@ test.beforeEach(() => (home = tempFolder()))
 test.afterEach(() => clean(home))
 
 test('without a mouse: menus keep the arrow keys, dialogs give focus back, Enter places a shape', async () => {
-  const path = join(home, 'keys.coverdown')
+  const path = join(home, 'keys.hornsup')
   const { show } = showWith(9)
   writeShow(path, show)
   const { app, page, errors, menu } = await launch(home, path)

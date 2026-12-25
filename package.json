@@ -1,5 +1,5 @@
 {
-  "name": "coverdown",
+  "name": "horns-up",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -37,7 +37,7 @@
     "vitest": "^5.1.2",
     "zustand": "^5.1.1"
   },
-  "productName": "Coverdown",
+  "productName": "Horns Up",
   "description": "Drill writing for marching bands",
   "author": "Freeman Miller",
   "license": "MIT",

@@ -8,7 +8,7 @@ let home = ''
 let path = ''
 test.beforeEach(() => {
   home = tempFolder()
-  path = join(home, 'show.coverdown')
+  path = join(home, 'show.hornsup')
   writeShow(path, showWith(6).show)
 })
 test.afterEach(() => clean(home))
@@ -104,7 +104,7 @@ test('keeps the work when the show cannot be drawn', async () => {
   await menu('file.settings')
   await expect(page.getByRole('heading', { name: 'could not draw this show' })).toBeVisible()
 
-  const copy = join(home, 'copy.coverdown')
+  const copy = join(home, 'copy.hornsup')
   await answerFiles(app, copy)
   await page.getByRole('button', { name: 'Save a copy' }).click()
   await expect.poll(() => existsSync(copy)).toBe(true)

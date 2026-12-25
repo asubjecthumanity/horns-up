@@ -6,7 +6,7 @@ import { _electron, type ElectronApplication, type Page } from '@playwright/test
 import { packShow, unpackShow } from '../../src/core/package'
 import type { Media, Show } from '../../src/core/types'
 
-export const tempFolder = (): string => mkdtempSync(join(tmpdir(), 'coverdown-test-'))
+export const tempFolder = (): string => mkdtempSync(join(tmpdir(), 'hornsup-test-'))
 
 export interface Running {
   app: ElectronApplication
@@ -16,9 +16,9 @@ export interface Running {
   menu: (id: string) => Promise<void>
 }
 
-/** Set COVERDOWN_APP to a packaged program to run the same tests against it. */
+/** Set HORNSUP_APP to a packaged program to run the same tests against it. */
 export async function launch(home: string, open?: string): Promise<Running> {
-  const packaged = process.env.COVERDOWN_APP
+  const packaged = process.env.HORNSUP_APP
   const app = await _electron.launch({
     ...(packaged ? { executablePath: packaged } : {}),
     args: [...(packaged ? [] : ['.']), ...(open ? [open] : [])],

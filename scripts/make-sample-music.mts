@@ -700,7 +700,7 @@ else {
   const file = join(folder, 'beacon.wav')
   writeFileSync(file, wav())
   const target = new URL('../resources/sample/beacon.m4a', import.meta.url).pathname
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-metadata', 'title=Beacon', '-metadata', 'artist=Coverdown', target])
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-metadata', 'title=Beacon', '-metadata', 'artist=Horns Up', target])
   rmSync(folder, { recursive: true })
 }
 console.log(`Beacon: ${(LENGTH / RATE).toFixed(1)} s, count 280 at ${at(COUNTS).toFixed(3)} s`)

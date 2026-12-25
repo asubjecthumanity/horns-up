@@ -1,6 +1,6 @@
-# Coverdown manual
+# Horns Up manual
 
-Coverdown is for writing marching band drill: where everyone stands, how they get there, and what they are told about it. This manual is arranged by job. You do not have to read it in order.
+Horns Up is for writing marching band drill: where everyone stands, how they get there, and what they are told about it. This manual is arranged by job. You do not have to read it in order.
 
 Shortcuts are written for a Mac. On Windows, use Ctrl for Cmd and Alt for Option. Press Cmd+/ at any time for a full list of shortcuts, which you can search.
 
@@ -30,7 +30,7 @@ The moon button at the top changes to dark colors for a parking lot at night.
 4. Pick the field. "High school" puts the hashes on the 28th step, the way most bands count them.
 5. Set the tempo and how many sets you expect, then choose **Create show**.
 
-To bring in drill from Pyware, EnVision or OpenMarch, choose **Import drill from another program**. Give it the coordinate sheets as a PDF, a spreadsheet saved as CSV, or an OpenMarch .om file. Coverdown shows what it read before it changes anything. Compare a few dots with the paper, because every program lays its sheets out a little differently. Paths, props and music are not on coordinate sheets, so those you add yourself.
+To bring in drill from Pyware, EnVision or OpenMarch, choose **Import drill from another program**. Give it the coordinate sheets as a PDF, a spreadsheet saved as CSV, or an OpenMarch .om file. Horns Up shows what it read before it changes anything. Compare a few dots with the paper, because every program lays its sheets out a little differently. Paths, props and music are not on coordinate sheets, so those you add yourself.
 
 Three things to look at before you choose **Import as a new show**:
 
@@ -179,13 +179,13 @@ Choose View, then **Rehearsal mode** (Cmd+Shift+R). The window fills with the se
 
 ## Save, and get things back
 
-Cmd+S saves the show as one .coverdown file with its music inside. Copy it or email it like any other file.
+Cmd+S saves the show as one .hornsup file with its music inside. Copy it or email it like any other file.
 
 - Undo goes back 500 steps, until you close the show. The undo list in the Versions tab jumps straight to any of them.
 - The last 10 saves of each file are kept on your computer, and the last one of each day for 30 days. They are under "Earlier saves of this file" in the Versions tab.
 - If the file changed somewhere else since you opened it, say on a shared drive, Cmd+S asks before replacing it. **Save a copy** keeps both.
-- If the app or the computer stops suddenly, Coverdown offers your unsaved work the next time you open it.
-- If the window stops answering, close it. Coverdown asks whether to keep waiting, and your unsaved work is offered again next time.
+- If the app or the computer stops suddenly, Horns Up offers your unsaved work the next time you open it.
+- If the window stops answering, close it. Horns Up asks whether to keep waiting, and your unsaved work is offered again next time.
 
 ## When something is not what you expect
 

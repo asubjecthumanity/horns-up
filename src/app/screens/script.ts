@@ -3,21 +3,29 @@ import { APP_NAME } from '@core/brand'
 import { SECTION_LIBRARY } from '@core/create'
 import type { DotSymbol, Pt } from '@core/types'
 
-/** One pen stroke, a letter at a time, each letter a section. Baseline at 0, up is negative. Another name needs another drawing. */
-const WRITTEN = 'Coverdown'
-const STROKES: [section: string, stroke: string][] = [
-  ['F', 'M17-17.5C16.500-21 13.500-23 10.500-23 4-23 0-17.500 0-11 0-4 3.500 0 9 0 14 0 17.500-3.500 20-7'],
-  ['C', 'C22-10.500 25-12.500 28.500-12.500 24-12.500 20.800-10 20.800-6 20.800-2.300 23.300 0 27 0 31 0 33.600-2.700 33.600-6.300 33.600-10 31.500-12.500 28.500-12.500 30-9.500 35-9.500 39.500-12.500'],
-  ['A', 'C41.500-12.500 42-9 43-5.500 44-2 45 0 47 0 50 0 53.500-6 53.800-12.500 54.500-8 57.500-6 61-6'],
-  ['T', 'C66-6 70-7.300 70-9.800 70-11.600 68.300-12.700 66-12.700 62-12.700 59.800-9.800 59.800-6 59.800-2.200 62.200 0 66 0 70 0 72.800-3 75.500-8'],
-  ['M', 'C76.500-10 77.300-12 78.200-14 79-11.500 82-11.500 85.500-11.800 84-8 83.300-5.500 83.300-3.500 83.300-1 84.500 0 86.500 0 89.500 0 91.500-2.500 93.500-6'],
-  ['B', 'C95.500-10 99-12.500 103-12.500 105-12.500 106.500-12 107.800-10.800 106.500-12 105-12.500 103-12.500 98-12.500 94.300-9.800 94.300-5.800 94.300-2.200 96.500 0 99.500 0 104 0 107-5 109-12 110-16 110.600-20 110.800-24 109.300-17 108.300-10 108.300-5 108.300-1.500 109.500 0 111.800 0 114.500 0 116.500-3 118.500-6.500'],
-  ['U', 'C120.500-10.500 123.500-12.500 127-12.500 122.500-12.500 119.300-10 119.300-6 119.300-2.300 121.800 0 125.500 0 129.500 0 132.100-2.700 132.100-6.300 132.100-10 130-12.500 127-12.500 128.500-9.500 133.500-9.500 138-12.500'],
-  ['S', 'C137-8 136.500-5.500 136.800-3 137.100-1 138.500 0 140.300 0 143.500 0 146-4 147-12 146.300-7 146-5 146.300-3 146.700-1 148 0 149.800 0 153.500 0 156.300-5.500 156.500-12.500 157-9.500 160-9 163.500-12.500'],
-  ['G', 'C163.800-8 163.500-4 162.800 0 163.800-6 167-12.500 171.500-12.500 175-12.500 175-9 174.300-5.500 173.500-2 174 0 176 0 178 0 179.500-1.500 181-4'],
+/**
+ * One path, a letter at a time, each letter a section. Baseline at 0, up is negative. Where the pen lifts there is no
+ * section: the file walks that stretch and nobody stops on it. Another name needs another drawing.
+ */
+const WRITTEN: string = 'Horns Up'
+const STROKES: [section: string | null, stroke: string][] = [
+  ['F', 'M0-17C1-21 4-23.500 6.500-23 9-22.500 8-14 5 0'],
+  [null, 'C10 4 14-14 20-23'],
+  ['F', 'C18.500-15 17.500-8 17 0'],
+  [null, 'C12 5 4-4 1.750-11'],
+  ['F', 'C8-12 16-11 24-11.700'],
+  ['C', 'C27-12.200 30-12.500 32.500-12.500 28-12.500 24.800-10 24.800-6 24.800-2.300 27.300 0 31 0 35 0 37.600-2.700 37.600-6.300 37.600-10 35.500-12.500 32.500-12.500 34-9.500 39-9.500 43.500-12.500'],
+  ['A', 'C44.200-13 44.700-13.700 45-14.500 45.800-12 48.800-12 52.300-12.300 50.800-8.500 50.100-5.500 50.100-3.500 50.100-1 51.300 0 53.300 0 56.300 0 58.300-2.500 60.300-6'],
+  ['T', 'C62-9.500 63.500-12.500 65-12.500 65.300-8 65-4 64.300 0 65.300-6 68.500-12.500 73-12.500 76.500-12.500 76.500-9 75.800-5.500 75-2 75.500 0 77.500 0 79.500 0 81.500-2.500 83-5'],
+  ['M', 'C86-9 88-12 89-14.500 89.500-10.500 94.500-7.500 94.500-4 94.500-1.300 92 0 89.500 0 87.500 0 85.800-.800 84.800-2.200'],
+  [null, 'C92 6 100-8 105-18'],
+  ['U', 'C106-22 109-23.500 110.500-22.500 112-21 109-12 109-6.500 109-2 111.500 0 115 0 120 0 124-6 126-22.500 124.500-14 124-8 124-4.500 124-1.500 125 0 127 0 129.500 0 132-3 134.500-7'],
+  ['G', 'C136-10 137-12 138-14 137.500-8 136.500-2 135.500 8 136.500 0 138.500-12.500 144.500-12.500 149-12.500 151-10 151-6.500 151-2.800 148.500 0 144.500 0 141.500 0 139.500-1.200 138.500-3'],
 ]
-export const SCRIPT_WIDTH = 181
+export const SCRIPT_WIDTH = 151
 export const SCRIPT_HEIGHT = 24
+/** How far the p hangs below the baseline. */
+export const SCRIPT_TAIL = 8
 
 export interface Writer { /** Where they end up along the stroke. */ s: number; symbol: DotSymbol; color: string }
 export interface Script { people: Writer[]; length: number; /** The route at any distance; negative distances are still walking on. */ at: (s: number) => Pt }
@@ -47,17 +55,18 @@ export function script(): Script | null {
     const [a, b] = [table[i]!, table[i + 1]!]
     return { x: a.x + (b.x - a.x) * (k - i), y: a.y + (b.y - a.y) * (k - i) }
   }
-  const gap = 2.15
+  const gap = 1.8
   const n = Math.round(length / gap)
   const people: Writer[] = []
   const stood: Pt[] = []
   for (let i = 0; i <= n; i++) {
     const s = (i * length) / n
+    const [code] = STROKES[ends.findIndex((end) => s <= end + 1e-6)]!
+    if (!code) continue
     const p = at(s)
     // Where the pen goes over its own line, one person is enough.
     if (stood.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < gap * 0.74)) continue
     stood.push(p)
-    const [code] = STROKES[ends.findIndex((end) => s <= end + 1e-6)]!
     const section = SECTION_LIBRARY.find((l) => l.code === code)!
     people.push({ s, symbol: section.symbol, color: section.color })
   }

@@ -12,7 +12,7 @@ const APART = ['file.close', 'help.sample']
 
 test('every menu command works on a real show, in both themes and the smallest window', async () => {
   const { app, page, menu, errors } = await launch(home)
-  await answerFiles(app, join(home, 'show.coverdown'))
+  await answerFiles(app, join(home, 'show.hornsup'))
   await menu('help.sample')
   await page.getByRole('button', { name: 'Not now' }).click()
   await app.evaluate(({ BrowserWindow }) => {

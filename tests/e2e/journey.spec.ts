@@ -29,7 +29,7 @@ test('a season: new show, an arc, a save, someone leaves, print', async () => {
   await page.mouse.move(...at(0.75, 0.4), { steps: 4 })
   await page.mouse.up()
 
-  const path = join(home, 'Lighthouse.coverdown')
+  const path = join(home, 'Lighthouse.hornsup')
   await answerFiles(app, path)
   await menu('file.save')
   await expect(page.getByRole('status').getByText('Saved')).toBeVisible()

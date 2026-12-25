@@ -1,6 +1,6 @@
-# Coverdown: the plan
+# Horns Up: the plan
 
-"Cover down" is the command to line up behind the person in front of you. It is also what a drill has to do when someone leaves in October. Nobody writing drill software today does that part well, so it is the heart of this one.
+"Horns up" is the command that brings a whole band to playing position at once. (Until December 25, 2026 the app was called Coverdown.) The heart of it is the part nobody writing drill software today does well: what a drill has to do when someone leaves in October.
 
 It rests on a survey of the drill programs on sale, what directors, writers and students say about them in public, and what the file formats and the math allow.
 

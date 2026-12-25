@@ -25,5 +25,5 @@ START.forEach((n) => add(n))
 
 const parts = [...done].sort(([a], [b]) => a.localeCompare(b)).map(([name, p]) =>
   `${'='.repeat(78)}\n${name} ${p.version} (${p.licence})\n${SOURCE[name] ? `Unmodified. Source: ${SOURCE[name]}\n` : ''}${'='.repeat(78)}\n\n${p.text}`)
-writeFileSync('THIRD-PARTY.txt', `Coverdown is built with the work below. Electron and Chromium, which run the app, ship\ntheir own notices beside it in LICENSE.electron.txt and LICENSES.chromium.html.\n\n${parts.join('\n\n')}\n`)
+writeFileSync('THIRD-PARTY.txt', `Horns Up is built with the work below. Electron and Chromium, which run the app, ship\ntheir own notices beside it in LICENSE.electron.txt and LICENSES.chromium.html.\n\n${parts.join('\n\n')}\n`)
 console.log([...done].map(([n, p]) => `${n} ${p.version} ${p.licence}`).join('\n'))

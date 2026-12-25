@@ -8,7 +8,7 @@ test.beforeEach(() => (home = tempFolder()))
 test.afterEach(() => clean(home))
 
 test('opens a show, moves people, saves it, and keeps the save before', async () => {
-  const path = join(home, 'Friday night.coverdown')
+  const path = join(home, 'Friday night.hornsup')
   const before = showWith(8).show
   writeShow(path, before)
   const { app, page, errors, menu } = await launch(home, path)
@@ -28,7 +28,7 @@ test('opens a show, moves people, saves it, and keeps the save before', async ()
 })
 
 test('asks about unsaved work before the window closes, and Cancel keeps the show', async () => {
-  const path = join(home, 'show.coverdown')
+  const path = join(home, 'show.hornsup')
   const { show, ids } = showWith(4)
   writeShow(path, show)
   const { app, page, menu } = await launch(home, path)
