@@ -38,3 +38,13 @@ if (here === 'mac') {
 document.querySelector(`[data-for="${here}"]`)?.classList.add('yours')
 
 startField(document.querySelector('.field')!)
+
+// The phone page puts focus on its own heading when it opens. Give it back to whatever the reader was on.
+const phone = document.querySelector('iframe')!
+let reading: HTMLElement | null = null
+document.addEventListener('focusin', (e) => { if (e.target !== phone) reading = e.target as HTMLElement })
+phone.addEventListener('load', () => {
+  if (document.activeElement !== phone) return
+  phone.blur()
+  reading?.focus({ preventScroll: true })
+})

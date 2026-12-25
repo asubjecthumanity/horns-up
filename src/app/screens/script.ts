@@ -30,22 +30,49 @@ export const SCRIPT_TAIL = 8
 export interface Writer { /** Where they end up along the stroke. */ s: number; symbol: DotSymbol; color: string }
 export interface Script { people: Writer[]; length: number; /** The route at any distance; negative distances are still walking on. */ at: (s: number) => Pt }
 
+/** Points along the stroke for every step of it. */
+const FINE = 4
+
+/** The stroke as evenly spaced points, and how far along it each letter ends. A browser can say where a point on a path is, but it measures the whole path for every answer. */
+function walkTheStroke(): { table: Pt[]; ends: number[] } {
+  const table: Pt[] = []
+  const ends: number[] = []
+  let from: Pt = { x: 0, y: 0 }
+  let last = from
+  let walked = 0
+  for (const [, stroke] of STROKES) {
+    const numbers = stroke.match(/-?\d*\.?\d+/g)!.map(Number)
+    const points = Array.from({ length: numbers.length / 2 }, (_, i): Pt => ({ x: numbers[i * 2]!, y: numbers[i * 2 + 1]! }))
+    if (stroke.startsWith('M')) table.push((from = last = points.shift()!))
+    for (let i = 0; i < points.length; i += 3) {
+      const [a, b, to] = [points[i]!, points[i + 1]!, points[i + 2]!]
+      const bend = (t: number, k: 'x' | 'y'): number => (1 - t) ** 3 * from[k] + 3 * (1 - t) ** 2 * t * a[k] + 3 * (1 - t) * t * t * b[k] + t ** 3 * to[k]
+      for (let j = 1; j <= 50; j++) {
+        const p = { x: bend(j / 50, 'x'), y: bend(j / 50, 'y') }
+        const far = Math.hypot(p.x - last.x, p.y - last.y)
+        while (table.length / FINE <= walked + far) {
+          const k = (table.length / FINE - walked) / far
+          table.push({ x: last.x + (p.x - last.x) * k, y: last.y + (p.y - last.y) * k })
+        }
+        walked += far
+        last = p
+      }
+      from = to
+    }
+    ends.push(walked)
+  }
+  table.push(last)
+  return { table, ends }
+}
+
 let made: Script | null = null
 
 /** Null when the name has changed and nobody has drawn the new one. */
 export function script(): Script | null {
   if (APP_NAME !== WRITTEN) return null
   if (made) return made
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-  let drawn = ''
-  const ends = STROKES.map(([, stroke]) => {
-    path.setAttribute('d', (drawn += stroke))
-    return path.getTotalLength()
-  })
+  const { table, ends } = walkTheStroke()
   const length = ends.at(-1)!
-  // Asking the path for a point is slow, and an animation asks for two hundred of them every frame.
-  const FINE = 4
-  const table = Array.from({ length: Math.ceil(length * FINE) + 1 }, (_, i): Pt => path.getPointAtLength(i / FINE))
   const start = table[0]!
   const at = (s: number): Pt => {
     // The file comes in from side 1 along the front and turns upfield into the first letter.
