@@ -77,7 +77,7 @@ test('offers a way out when the window is frozen', async () => {
   await answerQuestions(app, 'Close it')
   void page.evaluate(() => { for (;;); }).catch(() => undefined)
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close())
-  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), { timeout: 20_000 }).toBe(0)
+  await expect.poll(() => page.isClosed(), { timeout: 20_000 }).toBe(true)
   await app.close().catch(() => undefined)
 })
 
