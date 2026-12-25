@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 import { useStore } from '@app/state/store'
+import { CountSheet } from './CountSheet'
 import { ExportDialog } from './ExportDialog'
 import { FindDialog } from './FindDialog'
 import { ImportDialog } from './ImportDialog'
@@ -8,6 +9,7 @@ import { NewShowDialog } from './NewShowDialog'
 import { Rehearsal } from './Rehearsal'
 import { RewriteDialog } from './RewriteDialog'
 import { SampleLoader } from './SampleLoader'
+import { ScoreDialog } from './ScoreDialog'
 import { SettingsDialog } from './SettingsDialog'
 import { ShareDialog } from './ShareDialog'
 import { Tour } from './Tour'
@@ -21,8 +23,9 @@ const DIALOGS: Record<string, ComponentType<{ onClose: () => void } & Record<str
   settings: SettingsDialog,
   find: FindDialog,
   keys: KeysDialog,
-  tour: Tour,
   sample: SampleLoader,
+  countSheet: CountSheet,
+  score: ScoreDialog as ComponentType<{ onClose: () => void } & Record<string, unknown>>,
   rehearsal: Rehearsal,
   rewrite: RewriteDialog,
 }
@@ -30,6 +33,12 @@ const DIALOGS: Record<string, ComponentType<{ onClose: () => void } & Record<str
 export function DialogHost(): ReactNode {
   const dialog = useStore((s) => s.dialog)
   const setUi = useStore((s) => s.setUi)
+  const touring = useStore((s) => s.tour !== null && s.screen === 'editor')
   const Content = dialog && DIALOGS[dialog.kind]
-  return Content ? <Content key={dialog.kind} {...dialog.props} onClose={() => setUi({ dialog: null })} /> : null
+  return (
+    <>
+      {Content && <Content key={dialog.kind} {...dialog.props} onClose={() => setUi({ dialog: null })} />}
+      {touring && <Tour />}
+    </>
+  )
 }

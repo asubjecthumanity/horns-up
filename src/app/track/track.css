@@ -1,0 +1,71 @@
+.track { display: grid; grid-template-columns: 218px minmax(0, 1fr) 36px; height: 100%; container: track / size; }
+
+/* The set you are on: the biggest thing in the window, because that is what gets called out. */
+.now { display: flex; flex-direction: column; justify-content: center; gap: 7px; min-width: 0; padding: 4px 10px 6px 12px; border-right: 1px solid var(--line); overflow: hidden; }
+.now-where { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; min-width: 0; }
+.now-set { color: var(--now-ink); font-weight: 720; line-height: 0.86; letter-spacing: -0.035em; font-size: var(--t-set); }
+.now-name { white-space: nowrap; }
+.now-name[data-long='3'] { font-size: 0.72em; }
+.now-name[data-long='4'] { font-size: 0.54em; }
+.now-name[data-long='5'] { font-size: 0.42em; letter-spacing: -0.02em; }
+.now-name[data-long='6'] { display: block; max-width: 86px; overflow: hidden; text-overflow: ellipsis; font-size: 17px; line-height: 1.2; letter-spacing: 0; }
+.now-words { display: grid; min-width: 0; font-size: var(--t-s); line-height: 1.3; color: var(--ink-2); }
+.now-words > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now-count { color: var(--ink); font-weight: 640; }
+.now-row { display: flex; align-items: center; gap: 4px; }
+.now-row[role='toolbar'] { gap: 2px; }
+.now-play { width: 44px; padding: 0; min-height: 30px; }
+.now-speed { width: 66px; }
+.now-speed select.input { padding-left: 7px; padding-right: 18px; background-position: right 9px center, right 5px center; }
+.now-tempo { position: relative; flex: 1; min-width: 0; }
+.now-tempo .input { padding-right: 32px; }
+.now-heard { min-height: var(--control); padding: 0 32px 0 8px; border: 1px dashed var(--control-line); border-radius: var(--r-s); background: transparent; color: var(--ink); font: inherit; text-align: left; }
+.now-heard:hover { background: var(--sunk); }
+.now-count-off { font-size: var(--t-m); font-weight: 660; }
+.now-count-off[data-on='true'] { background: var(--go-soft); color: var(--go); }
+.now-count[data-clicks] { color: var(--now-ink); }
+.now-tempo .unit { position: absolute; right: 7px; top: 0; bottom: 0; display: grid; place-items: center; font-size: var(--t-xs); color: var(--ink-3); pointer-events: none; }
+
+@container track (max-height: 150px) {
+  .now { gap: 4px; padding-block: 2px 3px; }
+  .now-set { font-size: 40px; }
+  .now-words { line-height: 1.15; }
+  .now-row { --control: 25px; }
+  .now-play { min-height: 26px; }
+}
+@container track (min-height: 230px) {
+  .now-set { font-size: 84px; }
+  .now-words { font-size: var(--t-m); }
+  .now-name[data-long='2'] { font-size: 0.86em; }
+  .now-name[data-long='3'] { font-size: 0.56em; }
+  .now-name[data-long='4'] { font-size: 0.42em; }
+  .now-name[data-long='5'] { font-size: 0.32em; }
+}
+
+/* The strip. Drawn on the canvas; what sits on top is for hands, keyboards and screen readers. */
+.strip { position: relative; min-width: 0; overflow: hidden; background: var(--sunk); touch-action: none; }
+.strip-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.strip-sets, .strip-time { position: absolute; left: 0; right: 0; }
+.strip-sets:focus-visible, .strip-time:focus-visible { outline: 2px solid var(--go); outline-offset: -2px; border-radius: 3px; }
+.strip-playhead { position: absolute; left: -1px; bottom: 9px; width: 2px; background: var(--now); pointer-events: none; will-change: transform; }
+.strip-playhead i { position: absolute; left: -5px; top: 0; width: 12px; height: 11px; background: var(--now); clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%); }
+.strip-empty { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 5px; padding: 0 var(--s3); font-size: var(--t-s); color: var(--ink-2); pointer-events: none; white-space: nowrap; }
+.strip-empty button { padding: 2px 4px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--go); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; pointer-events: auto; }
+.strip-tip { position: absolute; bottom: calc(100% + 5px); display: grid; width: max-content; max-width: 380px; padding: 5px 10px; border-radius: var(--r-s); background: var(--ink); color: var(--ground); font-size: var(--t-s); line-height: 1.35; box-shadow: var(--lift); pointer-events: none; z-index: 4; }
+.strip-tip strong { font-weight: 660; }
+.strip-name { position: absolute; z-index: 5; min-height: 22px; height: 22px; padding: 0 5px; font-weight: 640; }
+.strip[data-drop='true']::after { content: ''; position: absolute; inset: 2px; border: 2px dashed var(--go); border-radius: var(--r-s); pointer-events: none; }
+
+.strip-tools { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 0; border-left: 1px solid var(--line); overflow: hidden; }
+@container track (max-height: 150px) { .strip-tools { --control: 26px; gap: 0; padding: 3px 0; } }
+
+/* Where a tempo could be typed, while the recording decides it */
+.recorded-tempo { display: grid; justify-items: start; gap: var(--s2); font-size: var(--t-s); line-height: 1.4; }
+.pop .recorded-tempo { width: 280px; padding: var(--s2); }
+
+/* Questions from the strip's menu */
+.counts-ask .pair, .counts-ask .triple { align-items: start; }
+.counts-ask { display: grid; gap: var(--s4); padding-top: 2px; }
+.counts-result { display: grid; gap: 4px; padding: var(--s3); border-radius: var(--r-s); background: var(--sunk); font-size: var(--t-s); }
+.counts-result:empty { display: none; }
+.counts-warn { padding-left: 9px; border-left: 3px solid var(--flag); font-weight: 600; }

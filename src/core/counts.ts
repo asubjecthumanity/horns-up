@@ -10,7 +10,7 @@
  */
 import { newId } from './ids'
 import { setIndexAt, setSpans, totalCounts } from './motion'
-import { addTempoChange, applyBeats, bpmAt, countsPerMeasure, countToTime } from './music'
+import { addTempoChange, applyBeats, bpmAt, countsPerMeasure, countToTime, measureAt } from './music'
 import { addSet, mapSet, renumberSets, updateSet, usesPlainNumbers } from './ops'
 import type { DrillSet, Music, Show } from './types'
 
@@ -289,7 +289,29 @@ export const unpinCount = (music: Music, count: number): Music => {
   return anchors.length === music.anchors.length ? music : { ...music, anchors }
 }
 
-/** True where the counts are not in the recording, or the recording holds music the drill has cut. */
+/** Counts before the first full bar, 0 for none. Later barlines move with it, and take the letters and tempos that stand on them. */
+export function setPickup(music: Music, counts: number): Music {
+  const list = music.meters.length ? [...music.meters].sort((a, b) => a.count - b.count) : [{ count: 0, beats: 4, unit: 4, measure: 1 }]
+  const had = list.length > 1 && list[0]!.measure === 0 ? list[1]!.count : 0
+  const first = had ? list[1]! : list[0]!
+  const n = Math.max(0, Math.min(countsPerMeasure(first) - 1, Math.round(counts)))
+  if (n === had) return music
+  const rest = list.slice(had ? 2 : 1).map((m) => ({ ...m, count: m.count + n - had }))
+  const pickup = n ? [{ ...first, count: 0, measure: 0 }] : []
+  const along = <T extends { count: number }>(at: T): T => (at.count >= had && measureAt(music, at.count).isDownbeat ? { ...at, count: at.count + n - had } : at)
+  const inOrder = <T extends { count: number }>(at: T[]): T[] => at.filter((a, i) => a.count >= 0 && (i === 0 || a.count > at[i - 1]!.count))
+  const [opening, ...tempo] = music.tempo
+  return {
+    ...music,
+    meters: [...pickup, { ...first, count: n, measure: 1 }, ...rest],
+    marks: inOrder(music.marks.map(along).sort((a, b) => a.count - b.count)),
+    // The tempo a show starts in starts with its first count, pickup or not.
+    tempo: opening ? inOrder([opening, ...tempo.map(along)]) : music.tempo,
+  }
+}
+export const pickupOf = (music: Music): number => (music.meters[0]?.measure === 0 ? (music.meters[1]?.count ?? 0) : 0)
+
+/** Whether the counts here are not in the recording, or the recording holds music the drill has cut. */
 export const offTheRecording = (bpm: number): 'missing' | 'cut' | null => (bpm > 1500 ? 'missing' : bpm < 6 ? 'cut' : null)
 
 const sameTempoOnce = (tempo: Music['tempo']): Music['tempo'] =>

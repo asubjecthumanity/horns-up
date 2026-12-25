@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
-  bakeClock, duplicateSet, insertCounts, moveArrival, pinCount, pushEdge, removeCounts, resizeSet, setHold, setsInsideCut, setSubset, unpinCount, usualSlide,
+  bakeClock, duplicateSet, insertCounts, moveArrival, pickupOf, pinCount, pushEdge, removeCounts, resizeSet, setHold, setPickup, setsInsideCut, setSubset, unpinCount, usualSlide,
 } from '@core/counts'
 import { setSpans, totalCounts } from '@core/motion'
 import { bpmAt, countToTime, measureAt, measureLines, timeToCount } from '@core/music'
 import * as ops from '@core/ops'
 import type { Music, Show } from '@core/types'
+import { cellText, pasteCells, readCounts, typeCell } from '@app/dialogs/countCells'
+import { attackNear, settleTaps, tappedBpm } from '@app/track/taps'
 import { showWith } from './helpers'
 
 /** Opening set, then sets of 16, 16+8 hold, 16. Arrivals at 0, 16, 32, 56. */
@@ -266,5 +268,104 @@ describe('pinning a count to the recording', () => {
     const pinned = pinCount(bakeClock(music, 56), 20, countToTime(music, 20) + 0.2, 56)
     expect(countToTime(unpinCount(pinned, 20), 20)).toBeCloseTo(countToTime(music, 20), 2)
     expect(unpinCount(pinned, 21)).toBe(pinned)
+  })
+})
+
+describe('pickup', () => {
+  const music = (): Music =>
+    show({
+      marks: [{ count: 16, label: 'A' }, { count: 21, label: 'x' }, { count: 32, label: 'B' }],
+      tempo: [{ count: 0, bpm: 120 }, { count: 32, bpm: 90 }],
+      meters: [{ count: 0, beats: 4, unit: 4, measure: 1 }, { count: 32, beats: 3, unit: 4, measure: 9 }],
+    }).music
+  it('moves the bars, and the letters and tempos that stand on them', () => {
+    const next = setPickup(music(), 2)
+    expect(pickupOf(next)).toBe(2)
+    expect(measureAt(next, 0).measure).toBe(0)
+    expect(measureAt(next, 2)).toMatchObject({ measure: 1, isDownbeat: true })
+    expect(measureAt(next, 34)).toMatchObject({ measure: 9, isDownbeat: true })
+    expect(next.marks).toEqual([{ count: 18, label: 'A' }, { count: 21, label: 'x' }, { count: 34, label: 'B' }])
+    expect(next.tempo).toEqual([{ count: 0, bpm: 120 }, { count: 34, bpm: 90 }])
+  })
+  it('goes back to where it was', () => {
+    const next = setPickup(setPickup(music(), 3), 0)
+    expect(next.meters).toEqual(music().meters)
+    expect(next.marks.filter((m) => m.label !== 'x')).toEqual(music().marks.filter((m) => m.label !== 'x'))
+    expect(setPickup(next, 0)).toBe(next)
+  })
+  it('is always shorter than a bar', () => expect(pickupOf(setPickup(music(), 9))).toBe(3))
+})
+
+describe('typing into the count sheet', () => {
+  it('reads counts the way phrases are written', () => {
+    expect(['16', '8+8', '4 * 8', '2x16+8', '3×8'].map(readCounts)).toEqual([16, 16, 32, 40, 24])
+    expect(['', 'abc', '8+', '-4', '1.5'].map(readCounts)).toEqual([null, null, null, null, null])
+  })
+  it('changes one set and leaves nonsense alone', () => {
+    const s = show()
+    expect(lengths(typeCell(s, 1, 'counts', '24', 'slides'))).toBe('0 24 16+8 16')
+    expect(lengths(typeCell(s, 2, 'hold', '', 'slides'))).toBe('0 16 16 16')
+    expect(typeCell(s, 1, 'counts', 'soon', 'slides')).toBe(s)
+    expect(typeCell(s, 1, 'counts', '0', 'slides')).toBe(s)
+    expect(typeCell(s, 1, 'name', '', 'slides')).toBe(s)
+  })
+  it('adds a set from the empty last row', () => {
+    const next = typeCell(show(), 4, 'counts', '12', 'slides')
+    expect(lengths(next)).toBe('0 16 16+8 16 12')
+    expect(typeCell(next, 5, 'counts', 'x', 'slides')).toBe(next)
+    expect(typeCell(next, 5, 'note', '  ', 'slides')).toBe(next)
+  })
+  it('puts a letter on the first count, renames it and takes it away', () => {
+    const lettered = typeCell(show(), 2, 'letter', 'B', 'slides')
+    expect(marks(lettered)).toBe('B16')
+    expect(cellText(lettered, 2, 'letter')).toBe('B')
+    expect(marks(typeCell(lettered, 2, 'letter', 'Trio', 'slides'))).toBe('Trio16')
+    expect(marks(typeCell(lettered, 2, 'letter', '', 'slides'))).toBe('')
+  })
+  it('keeps the first note and the notes after it apart', () => {
+    const s = typeCell(typeCell(show(), 1, 'note', 'Push', 'slides'), 1, 'note', 'Push front', 'slides')
+    expect(s.sets[1]!.notes.map((n) => [n.audience, n.text])).toEqual([['all', 'Push front']])
+    expect(typeCell(s, 1, 'note', '', 'slides').sets[1]!.notes).toEqual([])
+  })
+  it('takes a block from a spreadsheet, adding sets as it runs past the end', () => {
+    const next = pasteCells(show(), 3, 'counts', '8\t4\tC\tTurn\r\n12\t\t\tWalk\r\n', 'slides')
+    expect(lengths(next)).toBe('0 16 16+8 8+4 12')
+    expect(marks(next)).toBe('C40')
+    expect(cellText(next, 4, 'note')).toBe('Walk')
+  })
+})
+
+describe('tapping along', () => {
+  const RATE = 8000
+  /** Short bursts at these seconds over a quiet hum. */
+  const clicks = (at: number[]): Float32Array => {
+    const out = Float32Array.from({ length: RATE * 20 }, (_, i) => 0.02 * Math.sin(i / 9))
+    for (const t of at) for (let i = 0; i < 400; i++) out[Math.round(t * RATE) + i]! += 0.8 * Math.exp(-i / 80) * Math.sin(i * 1.3)
+    return out
+  }
+  const beats = Array.from({ length: 24 }, (_, i) => 1 + i * 0.5)
+  it('moves loose taps onto the attacks they meant', () => {
+    const { times, snapped } = settleTaps(clicks(beats), RATE, beats.map((t, i) => t + 0.04 * Math.sin(i * 5)))
+    expect(snapped).toBe(24)
+    times.forEach((t, i) => expect(Math.abs(t - beats[i]!)).toBeLessThan(0.009))
+  })
+  it('fills in a missed count and drops a double hit', () => {
+    const taps = [...beats.slice(0, 7), ...beats.slice(8, 15), beats[14]! + 0.1, ...beats.slice(15)]
+    const { times, filled } = settleTaps(new Float32Array(RATE * 20), RATE, taps)
+    expect(filled).toBe(1)
+    expect(times).toHaveLength(24)
+    expect(times[7]).toBeCloseTo(beats[7]!)
+  })
+  it('does not take a slowing ending for missed counts', () => {
+    const slowing = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.55, 4.2, 5, 5.95]
+    expect(settleTaps(new Float32Array(RATE * 20), RATE, slowing).times).toHaveLength(slowing.length)
+  })
+  it('leaves a tap alone where nothing starts', () => {
+    expect(attackNear(new Float32Array(RATE * 4), RATE, 2, 0.07)).toBeNull()
+    expect(attackNear(clicks([3]), RATE, 2, 0.07)).toBeNull()
+  })
+  it('says the speed once there is enough to go on', () => {
+    expect(tappedBpm(beats.slice(0, 3))).toBeNull()
+    expect(tappedBpm(beats)).toBeCloseTo(120)
   })
 })

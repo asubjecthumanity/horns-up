@@ -229,7 +229,7 @@ export function ColorInput({ value, onChange, label }: { value: string; onChange
 /** Opens beside its button and stays on screen. Closes on outside press, Escape or blur of the window. */
 export function Popover({ anchor, onClose, children, width, label }: { anchor: RefObject<HTMLElement | null> | { x: number; y: number }; onClose: () => void; children: ReactNode; width?: number; label: string }): ReactNode {
   const ref = useRef<HTMLDivElement>(null)
-  const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' })
+  const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden', width })
   useLayoutEffect(() => {
     const el = ref.current!
     const a = 'current' in anchor ? anchor.current!.getBoundingClientRect() : new DOMRect(anchor.x, anchor.y, 0, 0)

@@ -57,15 +57,23 @@ export function solveAssignment(cost: Float64Array, n: number): Int32Array {
   return out
 }
 
-/** Can everyone reach a spot within `limit`? Augmenting-path matching on the allowed pairs. */
-function feasible(d: Float64Array, n: number, limit: number): boolean {
+/** Can everyone reach a spot within `limit`? Augmenting-path matching on the allowed pairs, nearest spots first. */
+function feasible(d: Float64Array, near: Int32Array[], n: number, limit: number): boolean {
   const owner = new Int32Array(n).fill(-1)
   const seen = new Int32Array(n).fill(-1)
   const tryFrom = (i: number, stamp: number): boolean => {
-    for (let j = 0; j < n; j++) {
-      if (d[i * n + j]! > limit || seen[j] === stamp) continue
+    const row = near[i]!
+    // A free spot in reach saves unseating anyone.
+    for (let k = 0; k < n && d[i * n + row[k]!]! <= limit; k++)
+      if (owner[row[k]!]! < 0) {
+        owner[row[k]!] = i
+        return true
+      }
+    for (let k = 0; k < n && d[i * n + row[k]!]! <= limit; k++) {
+      const j = row[k]!
+      if (seen[j] === stamp) continue
       seen[j] = stamp
-      if (owner[j]! < 0 || tryFrom(owner[j]!, stamp)) {
+      if (tryFrom(owner[j]!, stamp)) {
         owner[j] = i
         return true
       }
@@ -113,12 +121,20 @@ function costs(from: Pt[], to: Pt[]): { d: Float64Array; cost: Float64Array } {
 
 /** The shortest that the longest walk can be. */
 function shortestLongest(d: Float64Array, n: number): number {
-  const options = Float64Array.from(d).sort()
+  const near = Array.from({ length: n }, (_, i) => Int32Array.from({ length: n }, (_, j) => j).sort((a, b) => d[i * n + a]! - d[i * n + b]!))
+  // Nobody can walk less than the way to their own nearest spot, and every spot needs somebody.
+  let least = 0
+  for (let i = 0; i < n; i++) {
+    let someone = Infinity
+    for (let k = 0; k < n; k++) someone = Math.min(someone, d[k * n + i]!)
+    least = Math.max(least, someone, d[i * n + near[i]![0]!]!)
+  }
+  const options = d.filter((x) => x >= least).sort()
   let lo = 0
   let hi = options.length - 1
   while (lo < hi) {
     const mid = (lo + hi) >> 1
-    if (feasible(d, n, options[mid]!)) hi = mid
+    if (feasible(d, near, n, options[mid]!)) hi = mid
     else lo = mid + 1
   }
   return options[lo]!

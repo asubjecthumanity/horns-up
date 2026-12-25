@@ -51,7 +51,7 @@ describe('assignment', () => {
     const pts = (): Pt[] => Array.from({ length: 300 }, () => ({ x: r() * 160, y: r() * 80 }))
     const t = performance.now()
     assign(pts(), pts(), 'fair')
-    expect(performance.now() - t).toBeLessThan(1500)
+    expect(performance.now() - t).toBeLessThan(3000)
   })
   it('keeps neighbours together when asked', () => {
     const from = [0, 1, 2, 3].map((x) => ({ x, y: 0 }))

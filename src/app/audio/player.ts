@@ -21,6 +21,8 @@ const AHEAD = 1
 const AHEAD_AT_FIRST = 0.35
 /** Crossfade where one stretch of music takes over from another, so jumps and loops do not click. */
 const FADE = 0.005
+/** Counts added to a finished recording go by in a blink. Clicks closer than this, in seconds, would be a buzz. */
+const CLICK_GAP = 0.05
 /** Slowed music is made in pieces of this many samples. */
 const PIECE = 12000
 
@@ -76,6 +78,7 @@ class Passage {
   private to: number
   private readonly fileStart: number
   private nextClick: number
+  private lastClick = -Infinity
   private readonly clicks: { when: number; node: AudioScheduledSourceNode }[] = []
   private readonly sounds: AudioScheduledSourceNode[] = []
   private readonly fader: GainNode
@@ -117,6 +120,8 @@ class Passage {
   place(until: number): void {
     const { music, buffer, rate } = this.spec
     for (let when = this.timeOf(this.nextClick); when < until && this.nextClick < this.to - 1e-6; when = this.timeOf(++this.nextClick)) {
+      if (when - this.lastClick < CLICK_GAP) continue
+      this.lastClick = when
       this.clicks.push({ when, node: placeClick(this.ctx, this.out.clicks, measureAt(music, this.nextClick).isDownbeat, when) })
     }
     if (this.musicPlaced || !buffer) return

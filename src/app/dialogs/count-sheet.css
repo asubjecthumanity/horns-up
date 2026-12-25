@@ -1,0 +1,29 @@
+.cs-options { display: flex; align-items: center; justify-content: space-between; gap: var(--s5); padding-bottom: var(--s3); }
+.cs-slide { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-s); white-space: nowrap; }
+
+.cs { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--t-s); }
+.cs th { position: sticky; top: 0; z-index: 2; padding: 6px 8px; background: var(--panel); border-bottom: 1.5px solid var(--ink-2); color: var(--ink-2); font-size: var(--t-xs); font-weight: 600; text-align: left; }
+.cs td { height: 30px; padding: 0; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+.cs tbody tr:hover td { background: var(--sunk); }
+.cs th.cs-name { width: 62px; }
+.cs th.cs-bars { width: 84px; }
+.cs th.cs-num { width: 60px; text-align: right; }
+.cs th.cs-letter { width: 74px; }
+.cs th.cs-time { width: 64px; text-align: right; }
+.cs th.cs-who { width: 22%; }
+.cs th.cs-act { width: 64px; }
+
+.cs-cell { display: block; width: 100%; min-height: 29px; padding: 5px 8px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: var(--ink); font: inherit; line-height: 1.4; resize: none; overflow: hidden; field-sizing: content; }
+.cs-cell:hover:not(:disabled) { border-color: var(--control-line); background: var(--paper); }
+.cs-cell:focus { border-color: var(--go); outline: 1px solid var(--go); background: var(--paper); }
+.cs-cell::placeholder { color: var(--ink-3); }
+.cs-name .cs-cell { font-weight: 700; }
+.cs [data-subset='true'] .cs-name .cs-cell { padding-left: 16px; font-weight: 520; }
+.cs-num .cs-cell { text-align: right; }
+.cs-num .cs-cell:disabled { background: transparent; }
+.cs-letter .cs-cell { font-weight: 640; }
+.cs-fixed { padding: 6px 8px !important; color: var(--ink-2); }
+.cs-time { text-align: right; }
+.cs-act span { display: flex; justify-content: flex-end; opacity: 0; }
+.cs tr:hover .cs-act span, .cs tr:focus-within .cs-act span { opacity: 1; }
+.cs [data-blank='true'] td { border-bottom: 0; }
