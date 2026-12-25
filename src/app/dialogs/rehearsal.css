@@ -1,0 +1,43 @@
+.rh {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(250px, 24vw, 440px);
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+.rh:focus { outline: none; }
+.rh .btn, .rh .icon-btn { --control: 34px; }
+
+.rh-top { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--s4); padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); background: var(--panel); }
+/* Room for the window buttons on a Mac. */
+.rh-top { padding-left: 88px; }
+.rh-title { flex: 1; font-size: var(--t-l); font-weight: 640; }
+.rh-top .field { width: auto; }
+
+.rh-field { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.rh-field canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.rh-facts { container-type: inline-size; display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: var(--s4) var(--s5); border-left: 1px solid var(--line); }
+.rh-word { display: block; font-size: clamp(20px, 2vw, 34px); font-weight: 640; line-height: 1; }
+.rh-number { display: block; margin: 0 0 var(--s2) -0.04em; font-size: min(30vh, 340px, calc(96cqw / (0.64 * max(2, var(--chars))))); font-weight: 800; line-height: 0.92; letter-spacing: -0.03em; }
+.rh-count { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s2) 0; border-top: 3px solid var(--ink); }
+.rh-big { flex: none; font-size: clamp(56px, min(7vw, 13vh), 140px); font-weight: 760; line-height: 1; }
+.rh-small { font-size: clamp(17px, 1.5vw, 28px); font-weight: 560; line-height: 1.15; }
+/* Two figures wide while counting, so the words beside it stay put. */
+.rh-count[data-live='true'] .rh-big { min-width: 1.2em; color: var(--now-ink); }
+.rh-line { font-size: clamp(17px, 1.45vw, 27px); line-height: 1.35; }
+.rh-next { margin-top: var(--s3); font-weight: 640; }
+.rh-notes { display: grid; gap: var(--s2); margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--line); font-size: clamp(14px, 1.1vw, 20px); line-height: 1.4; }
+
+.rh-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3) var(--s5); padding: var(--s3) var(--s4); border-top: 1px solid var(--line); background: var(--panel); }
+.rh-foot .field { width: auto; }
+.rh-foot .switch { margin: 7px 0; }
+.rh-step { display: flex; align-items: center; gap: var(--s2); }
+.rh-step .icon-btn { --control: 48px; background: var(--paper); border: 1px solid var(--control-line); }
+.rh-go { min-width: 200px; min-height: 48px; font-size: var(--t-l); }

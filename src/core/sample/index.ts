@@ -1,0 +1,1 @@
+export { sampleShow } from './show'
