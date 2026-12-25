@@ -7,57 +7,11 @@ import { compileShow, type Compiled } from '@core/motion'
 import { bpmAt, countToTime, measureAt } from '@core/music'
 import { labelOf } from '@core/ops'
 import type { FieldSpec, Performer, PerformerId, Revision, Section, Show } from '@core/types'
+import { depthWords, faceWords, sideWords } from './phrases'
 
-// ───────────────────────── Phrases
-
-/** How much room there is for a coordinate. */
-export type Wording = 'full' | 'medium' | 'short'
-
-export function sideWords(c: Coordinate, field: FieldSpec, wording: Wording): string {
-  const floor = field.kind === 'floor'
-  const line = floor ? (c.line === '0' ? 'centre line' : `${c.line}-step line`) : c.line
-  const side = c.side ? (wording === 'full' ? `Side ${c.side}: ` : `S${c.side}: `) : ''
-  if (c.xDir === 'on') return side ? `${side}on ${line}` : `On ${line}`
-  const dir = wording === 'short' ? (c.xDir === 'inside' ? 'in' : 'out') : c.xDir
-  return `${side}${formatSteps(c.xSteps)} ${dir} ${line}`
-}
-
-export function depthWords(c: Coordinate, wording: Wording): string {
-  // "FH HS" says which rulebook the hash comes from. On one band's own sheet that is noise.
-  const ref = wording === 'full' ? c.ref : c.refShort.split(' ')[0]!
-  if (c.yDir === 'on') return `On ${ref}`
-  const dir = c.yDir === 'behind' ? 'behind' : wording === 'short' ? 'front of' : 'in front of'
-  return `${formatSteps(c.ySteps)} ${dir} ${ref}`
-}
-
-/** "8 to 5", "6.4 to 5". Past 32 to 5 a number says nothing useful. */
-export function stepWords(stepsToFive: number, short = false): string {
-  if (!Number.isFinite(stepsToFive)) return 'Hold'
-  if (stepsToFive > 32) return 'Tiny'
-  return `${Math.round(stepsToFive * 10) / 10}${short ? ':5' : ' to 5'}`
-}
-
-const CORNERS: Record<number, string> = {
-  0: 'front', 45: 'the front corner on side 2', 90: 'side 2', 135: 'the back corner on side 2',
-  180: 'the back', 225: 'the back corner on side 1', 270: 'side 1', 315: 'the front corner on side 1',
-}
-export function faceWords(degrees: number): string {
-  const d = ((Math.round(degrees) % 360) + 360) % 360
-  if (CORNERS[d]) return `Face ${CORNERS[d]}`
-  return d < 180 ? `Face ${d}° from front toward side 2` : `Face ${360 - d}° from front toward side 1`
-}
+export * from './phrases'
 
 const counts = (n: number): string => `${formatSteps(Math.round(n * 100) / 100)} ${n === 1 ? 'count' : 'counts'}`
-
-export function longDate(date: Date): string {
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-/** 74.6 → "1:15" */
-export const clock = (seconds: number): string => {
-  const s = Math.max(0, Math.round(seconds))
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
 
 // ───────────────────────── Sets
 
@@ -92,7 +46,6 @@ export function setFacts(show: Show, compiled: Compiled = compileShow(show)): Se
     const whole = from.beat === 1 && to.beat === to.beatsInMeasure
     const at = (m: typeof from): string => (whole ? String(m.measure) : `${m.measure}:${m.beat}`)
     return {
-      index,
       id: set.id,
       name: set.name,
       subset: !!set.subset,
@@ -170,6 +123,8 @@ export interface Sheet {
   rounding: Rounding
   compiled: Compiled
   sets: SetFacts[]
+  /** Length of the show in seconds. */
+  seconds: number
   people: Person[]
   dots: (performer: PerformerId) => Dot[]
 }
@@ -215,7 +170,7 @@ export function makeSheet(show: Show, rounding: Rounding): Sheet {
     const section = sections.get(p.sectionId)
     return { id: p.id, label: labels.get(p.id)!, name: p.name?.trim() ?? '', vacant: !!p.vacant, section, sectionName: section?.name ?? '', notes: p.notes?.trim() ?? '' }
   })
-  return { show, rounding, compiled, sets, people, dots }
+  return { show, rounding, compiled, sets, seconds: countToTime(show.music, compiled.total) - countToTime(show.music, 0), people, dots }
 }
 
 function howWords(show: Show, index: number, id: PerformerId, travel: { leave: number; arrive: number }, labels: Map<PerformerId, string>, rounding: Rounding): string[] {
@@ -257,7 +212,8 @@ const printed = (d: Dot, field: FieldSpec): string =>
 /**
  * Compares words, not raw positions: a dot has changed when the sheet in the student's hand is now wrong.
  * Changed counts reach everyone, because everyone's sheet has them. Bars alone do not mark a line: one inserted count
- * would mark the whole rest of the show and hide the lines that matter.
+ * would mark the whole rest of the show and hide the lines that matter. Notes do not count either: a reminder to
+ * everyone would reprint the whole band's cards when nobody's dot has moved.
  */
 export function changedSince(sheet: Sheet, revision: Revision): Changes {
   const { show } = sheet

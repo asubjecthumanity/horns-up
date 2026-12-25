@@ -1,6 +1,6 @@
 /** Writes pages into a PDF. Page contents are written directly, because hundreds of cards mean a few hundred thousand pieces of text. */
 import fontkit from '@pdf-lib/fontkit'
-import { PDFDocument, PDFName, type PDFFont, type PDFImage, type PDFRef } from 'pdf-lib'
+import { PDFDocument, PDFName, type PDFDict, type PDFFont, type PDFImage, type PDFRef } from 'pdf-lib'
 import { APP_NAME } from '@core/brand'
 import { printFonts } from './fonts'
 import { canSet, glyphOf, measure, type Face, type Op, type Page, type Path, type Sheets } from './page'
@@ -84,7 +84,7 @@ export async function writePdf(sheets: Sheets, opts: PdfOptions = {}): Promise<U
     }
   }
 
-  const dict = (entries: Record<string, PDFRef>): ReturnType<typeof context.obj> => context.obj(entries)
+  const dict = (entries: Record<string, PDFRef>): PDFDict => context.obj(entries)
   resources.set(PDFName.of('Font'), dict(Object.fromEntries(Object.entries(FONT_KEY).map(([face, key]) => [key, fonts[face as Face].ref]))))
   resources.set(PDFName.of('ExtGState'), dict(Object.fromEntries([...alphas].map(([a, key]) => [key, context.register(context.obj({ Type: 'ExtGState', ca: a, CA: a }))]))))
   resources.set(PDFName.of('XObject'), dict(Object.fromEntries([...pictures.values()].map((p) => [p.key, p.image.ref]))))
