@@ -69,11 +69,17 @@ test('saves a spreadsheet with a row for every dot', async () => {
 test('saves pictures and a short video of the stands', async () => {
   const picture = readFileSync(await print('Pictures', 'set.png'))
   expect(picture.subarray(1, 4).toString()).toBe('PNG')
+  // One set, because a computer with no graphics card takes twenty minutes over the whole show.
   const video = await print('Video', 'show.mp4', async (page) => {
+    await page.getByText('Set 1', { exact: true }).last().click()
     await page.getByText('The stands', { exact: true }).click()
+    if (running.threeD) return
+    await page.getByRole('button', { name: /^Save/ }).click()
+    await expect(page.getByRole('dialog').getByText('could not start the 3D view')).toBeVisible()
+    await page.getByText('The chart', { exact: true }).click()
   })
   expect(readFileSync(video).subarray(4, 8).toString()).toBe('ftyp')
-  expect(statSync(video).size).toBeGreaterThan(1e6)
+  expect(statSync(video).size).toBeGreaterThan(2e5)
 })
 
 test('makes a phone page that works with no network', async () => {

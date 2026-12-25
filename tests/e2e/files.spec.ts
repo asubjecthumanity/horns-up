@@ -34,6 +34,7 @@ test('asks about unsaved work before the window closes, and Cancel keeps the sho
   const { app, page, menu } = await launch(home, path)
   await expect(page.getByRole('application').first()).toBeVisible()
   await menu('edit.selectAll')
+  await expect(page.locator('.sp-who')).toBeVisible()
   await page.keyboard.press('ArrowUp')
   await answerQuestions(app, 'Cancel')
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close())

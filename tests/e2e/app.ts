@@ -13,6 +13,8 @@ export interface Running {
   page: Page
   /** What the window logged as an error. Should stay empty. */
   errors: string[]
+  /** False on a computer with no 3D graphics, such as some of GitHub's. The app has to cope there too. */
+  threeD: boolean
   menu: (id: string) => Promise<void>
 }
 
@@ -26,11 +28,14 @@ export async function launch(home: string, open?: string): Promise<Running> {
   })
   const page = await app.firstWindow()
   const errors: string[] = []
+  const threeD = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))
   page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('console', (m) => {
+    if (m.type() === 'error' && (threeD || !m.text().startsWith('THREE.WebGLRenderer'))) errors.push(m.text())
+  })
   await page.locator('#root > *').first().waitFor()
   return {
-    app, page, errors,
+    app, page, errors, threeD,
     menu: (id) => app.evaluate(({ Menu }, item) => Menu.getApplicationMenu()!.getMenuItemById(item)!.click(), id),
   }
 }
