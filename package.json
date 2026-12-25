@@ -9,8 +9,10 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
+    "dotbook": "node src/share/dotbook/build.mjs",
     "package": "npm run build && electron-builder --mac --win --publish never",
     "package:dir": "npm run build && electron-builder --mac dir --publish never",
+    "notices": "node scripts/notices.mjs",
     "test:app": "playwright test -c tests/e2e/playwright.config.ts"
   },
   "devDependencies": {
@@ -26,6 +28,7 @@
     "electron-vite": "^6.0.0",
     "fflate": "^0.8.4",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0",

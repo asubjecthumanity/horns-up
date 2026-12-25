@@ -7,6 +7,19 @@ import type { OpenedFile, RecoveryInfo } from '../preload/api'
 const KEEP_BACKUPS = 20
 const data = (...parts: string[]): string => join(app.getPath('userData'), ...parts)
 
+/** On Windows a virus scanner or OneDrive can hold a file for a moment just after it changes. Wait it out. */
+async function swapIn(temp: string, path: string): Promise<void> {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await fs.rename(temp, path)
+    } catch (error) {
+      const busy = ['EPERM', 'EACCES', 'EBUSY'].includes((error as NodeJS.ErrnoException).code ?? '')
+      if (!busy || process.platform !== 'win32' || tries >= 9) throw error
+      await new Promise((done) => setTimeout(done, 50 * (tries + 1)))
+    }
+  }
+}
+
 /** Writes beside the target, flushes to disk, then swaps. A crash mid-save leaves the old file whole. */
 export async function writeSafely(path: string, bytes: Uint8Array): Promise<void> {
   const temp = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`)
@@ -18,7 +31,7 @@ export async function writeSafely(path: string, bytes: Uint8Array): Promise<void
     } finally {
       await handle.close()
     }
-    await fs.rename(temp, path)
+    await swapIn(temp, path)
   } catch (error) {
     await fs.rm(temp, { force: true })
     throw error
