@@ -5,6 +5,9 @@ import {
 import { createPortal } from 'react-dom'
 import { Icon, type IconName } from './Icon'
 
+/** Anything floating above an open dialog has to live inside it: the browser hides and disables the rest of the page. */
+const floatHost = (near: Element | null | undefined): Element => near?.closest('dialog[open]') ?? document.body
+
 // ───────────────────────── Tooltips
 
 /** Shows after a pause, hides on press. Use on icon-only buttons and anything whose shortcut is worth learning. */
@@ -35,7 +38,7 @@ export function Tip({ text, keys, children, side = 'bottom' }: { text: string; k
   return (
     <span ref={ref} style={{ display: 'contents' }} onPointerEnter={() => show(450)} onPointerLeave={hide} onPointerDown={hide} onFocus={(e) => e.target.matches(':focus-visible') && show(0)} onBlur={hide}>
       {children}
-      {at && createPortal(<div className="tip" role="tooltip" style={at}>{text}{keys && <kbd>{shortcut(keys)}</kbd>}</div>, document.body)}
+      {at && createPortal(<div className="tip" role="tooltip" style={at}>{text}{keys && <kbd>{shortcut(keys)}</kbd>}</div>, floatHost(ref.current))}
     </span>
   )
 }
@@ -86,7 +89,7 @@ export function Field({ label, help, row, children }: { label: string; help?: st
 }
 
 /** Types freely, commits on Enter or when focus leaves, so half-typed names never enter the undo list. */
-export function TextInput({ value, onCommit, placeholder, label, lines, ...rest }: { value: string; onCommit: (v: string) => void; placeholder?: string; label?: string; lines?: number; autoFocus?: boolean; disabled?: boolean; spellCheck?: boolean; maxLength?: number }): ReactNode {
+export function TextInput({ value, onCommit, placeholder, label, lines, autoFocus, ...rest }: { value: string; onCommit: (v: string) => void; placeholder?: string; label?: string; lines?: number; autoFocus?: boolean; disabled?: boolean; spellCheck?: boolean; maxLength?: number }): ReactNode {
   const [draft, setDraft] = useState<string | null>(null)
   const commit = (): void => {
     if (draft !== null && draft !== value) onCommit(draft)
@@ -98,6 +101,9 @@ export function TextInput({ value, onCommit, placeholder, label, lines, ...rest 
     placeholder,
     'aria-label': label,
     onBlur: commit,
+    autoFocus,
+    // Inside a dialog autoFocus runs too early; the dialog looks for this instead.
+    'data-autofocus': autoFocus || undefined,
     ...rest,
   }
   if (lines) return <textarea {...common} rows={lines} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setDraft(null)} />
@@ -254,6 +260,8 @@ export function Popover({ anchor, onClose, children, width, label }: { anchor: R
   return createPortal(
     <div ref={ref} className="pop" role="dialog" aria-label={label} tabIndex={-1} style={style} onKeyDown={(e) => {
       if (e.key === 'Escape') {
+        // Without preventDefault the dialog underneath would close as well.
+        e.preventDefault()
         e.stopPropagation()
         onClose()
       }
@@ -267,7 +275,7 @@ export function Popover({ anchor, onClose, children, width, label }: { anchor: R
     }}>
       {children}
     </div>,
-    document.body,
+    floatHost('current' in anchor ? anchor.current : document.activeElement),
   )
 }
 
@@ -314,6 +322,8 @@ export function Dialog({ title, onClose, children, foot, width = 520 }: { title:
   useEffect(() => {
     const el = ref.current!
     el.showModal()
+    // Opening focuses the close button. A field marked data-autofocus is nearly always the better place to start.
+    el.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     return () => el.close()
   }, [])
   return (

@@ -68,6 +68,8 @@ const ICONS = {
   link: <path d="M7.5 10.5 10.5 7.5M8 5.5l1.8-1.8a3 3 0 0 1 4.3 4.3L12.3 9.8M10 12.5l-1.8 1.8a3 3 0 0 1-4.3-4.3l1.8-1.8" />,
   lock: <path d="M4.5 8.5h9V15h-9zM6.3 8.5V6a2.7 2.7 0 0 1 5.4 0v2.5" />,
   folder: <path d="M2.5 14V4h4.5l1.5 2h7v8z" />,
+  sheet: <path d="M2.5 3.5h13v11h-13zM2.5 7.2h13M2.5 10.8h13M6.8 3.5v11" />,
+  push: <path d="M3.5 3v12M6.5 9h8m-3-3 3 3-3 3" />,
   fit: <path d="M3 6.5V3h3.5M11.5 3H15v3.5M15 11.5V15h-3.5M6.5 15H3v-3.5" />,
 } satisfies Record<string, ReactNode>
 

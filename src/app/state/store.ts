@@ -56,6 +56,8 @@ export interface Ui {
   }
   snap: number
   dialog: null | { kind: string; props?: Record<string, unknown> }
+  /** The step of the tour being shown. It floats beside the work and never blocks it, so it is not a dialog. */
+  tour: number | null
   toasts: { id: number; text: string; tone: 'info' | 'good' | 'bad'; action?: { label: string; run: () => void } }[]
 }
 
@@ -114,6 +116,7 @@ const initialUi: Ui = {
   overlays: { labels: true, paths: true, grid: true, ghostPrev: false, ghostNext: false, problems: true, forms: true, names: false, ink: true, stepHeat: false },
   snap: 1,
   dialog: null,
+  tour: null,
   toasts: [],
 }
 
@@ -237,7 +240,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   markSaved: (path, show) => set({ path, savedShow: show }),
   addMedia: (id, item) => set((s) => ({ media: { ...s.media, [id]: item } })),
-  closeShow: () => set({ ...emptyDoc, screen: 'start', playing: false, selection: [], dialog: null }),
+  closeShow: () => set({ ...emptyDoc, screen: 'start', playing: false, selection: [], dialog: null, tour: null }),
 
   goToSet: (index) => {
     const s = get()

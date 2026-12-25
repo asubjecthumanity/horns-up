@@ -1,12 +1,12 @@
 /** Edits offered in the side panel that need working out first: spacing, seating, timing, trimming a path. */
-import { seatOnForm, type AssignMode } from './assign'
-import { formMembers, formOutline, formSpots } from './forms'
+import { assign, type AssignMode } from './assign'
+import { formMembers, formOutline, formSpots, isClosed } from './forms'
 import { centroid, dist, lerp, makeTrack, rotate, trackAt } from './geometry'
 import { newId } from './ids'
-import { gapsBetween, readLine } from './lines'
+import { gapsBetween, readRow } from './rows'
 import { compileShow, followTrack } from './motion'
 import * as ops from './ops'
-import type { DrillSet, FollowMove, Form, FormKind, Id, Move, PerformerId, Pt, Revision, Show } from './types'
+import type { FollowMove, Form, FormKind, Id, Move, PerformerId, Pt, Revision, Show } from './types'
 
 // ───────────────────────── Spacing
 
@@ -26,7 +26,7 @@ export function spaceApart(show: Show, index: number, ids: PerformerId[], gap: n
     // One whole live form: resize it so it stays live.
     return ops.scaleSelection(show, index, people, gap / typical, gap / typical)
   }
-  const line = readLine(points)
+  const line = readRow(points)
   if (!line) return typical > 1e-6 ? ops.scaleSelection(show, index, people, gap / typical, gap / typical) : show
   const walk = line.order.map((k) => points[k]!)
   const track = makeTrack(line.closed ? [...walk, walk[0]!] : walk)
@@ -70,13 +70,22 @@ export const roundForm = (show: Show, index: number, formId: Id, grid: number): 
 
 export type Seating = AssignMode | 'section' | 'label'
 
-/** Changes who stands where on a form without changing its shape. Holes are closed up. */
+/** Changes who stands where on a form without changing its shape. Holes stay where they are. */
 export function seatForm(show: Show, index: number, formId: Id, how: Seating): Show {
   const form = show.sets[index]?.forms.find((f) => f.id === formId)
   if (!form) return show
   const members = formMembers(form)
-  const from = (show.sets[index - 1] ?? show.sets[index]!).positions
-  return ops.updateForm(show, index, formId, how === 'section' || how === 'label' ? { slots: inOrder(show, members, how) } : { slots: seatOnForm(form, members, from, how).slots })
+  let order: PerformerId[]
+  if (how === 'section' || how === 'label') order = inOrder(show, members, how)
+  else {
+    const from = (show.sets[index - 1] ?? show.sets[index]!).positions
+    const all = formSpots(form)
+    const spots = form.slots.flatMap((id, i) => (id ? [all[i]!] : []))
+    order = members.slice()
+    assign(members.map((id, i) => from[id] ?? spots[i]!), spots, how, isClosed(form)).forEach((spot, i) => (order[spot] = members[i]!))
+  }
+  let next = 0
+  return ops.updateForm(show, index, formId, { slots: form.slots.map((id) => (id ? order[next++]! : null)) })
 }
 
 /** 'section' follows the order of the people list; 'label' is alphabetical with numbers in order. */
@@ -121,14 +130,16 @@ export function formAs(form: Form, kind: FormKind): Form {
   }
 }
 
+const BARE: Partial<Form> = { closed: undefined, files: undefined, sides: undefined, turns: undefined, rowGap: undefined, fileGap: undefined, staggered: undefined }
+
+/** Changes a form's kind in place and stands its people on the new outline. */
+export function reshapeForm(show: Show, index: number, formId: Id, kind: FormKind): Show {
+  const form = show.sets[index]?.forms.find((f) => f.id === formId)
+  return form ? ops.updateForm(show, index, formId, { ...BARE, ...formAs(form, kind) }) : show
+}
+
 /** How far the drawn shape runs, for telling whether an exact interval fits on it. */
 export const formLength = (form: Form): number => makeTrack(formOutline(form)).total
-
-/** Neighbour gaps on a form as the people will actually stand, ignoring holes. */
-export const formGaps = (form: Form): ReturnType<typeof gapsBetween> => {
-  const spots = formSpots(form)
-  return gapsBetween(form.slots.flatMap((s, i) => (s ? [spots[i]!] : [])))
-}
 
 // ───────────────────────── Moves
 
@@ -253,25 +264,7 @@ export function removeStop(show: Show, index: number, moveId: Id, count: number)
   return editMove(show, index, moveId, () => ({ ...m, stops }))
 }
 
-// ───────────────────────── Sets
-
-/** A copy of a set's whole picture, placed after `after`. People walk straight into it. */
-export function duplicateSet(show: Show, index: number, after = index): Show {
-  const src = show.sets[index]
-  if (!src || !show.sets[after]) return show
-  const plain = ops.renumberSets(show).sets.every((s, i) => s === show.sets[i])
-  const copy: DrillSet = {
-    ...src,
-    id: newId('set'),
-    name: ops.nextSetName(show, after),
-    counts: src.counts || 16,
-    forms: src.forms.map((f) => ({ ...f, id: newId('form') })),
-    moves: [],
-    notes: src.notes.map((n) => ({ ...n, id: newId('note') })),
-  }
-  const next = { ...show, sets: [...show.sets.slice(0, after + 1), copy, ...show.sets.slice(after + 1)] }
-  return plain ? ops.renumberSets(next) : next
-}
+// ───────────────────────── Versions
 
 /** Brings back a version's sets and people. Props keep their present definitions and stand where they stand now. */
 export function restoreRevision(show: Show, rev: Revision): Show {

@@ -2,10 +2,9 @@
 import type { Problem } from './checks'
 import { strideOf } from './checks'
 import { formatSteps } from './coords'
-import { turnBetween } from './geometry'
 import { compileShow } from './motion'
 import { labelOf } from './ops'
-import type { DrillSet, Move, PerformerId, Pt, Section, Show, TextNote } from './types'
+import type { DrillSet, Move, PerformerId, Pt, Show } from './types'
 
 // ───────────────────────── Numbers
 
@@ -16,11 +15,11 @@ export const tidy = (v: number): string => String(Number(v.toFixed(2)))
 
 export const stepsWords = (v: number): string => `${tidy(v)} ${Number(v.toFixed(2)) === 1 ? 'step' : 'steps'}`
 
-/** "6.4 to 5". Rounded down, so a step is never described as easier than it is. */
+/** "6.4 to 5", never split over two lines. Rounded down, so a step is never described as easier than it is. */
 export function strideWords(stepsToFive: number): string {
   if (!Number.isFinite(stepsToFive)) return 'standing still'
   if (stepsToFive > 32) return 'tiny steps'
-  return `${formatSteps(Math.floor(stepsToFive * 10 + 1e-6) / 10)} to 5`
+  return `${formatSteps(Math.floor(stepsToFive * 10 + 0.005) / 10)}\u00a0to\u00a05`
 }
 
 /** 8 to 5 is 22.5 inches. */
@@ -141,15 +140,14 @@ export function describeProblems(show: Show, list: Problem[]): string {
   const first = list[0]!
   if (list.length === 1) return describeProblem(show, first)
   const people = new Set(list.flatMap((p) => p.performerIds)).size
+  const worst = (): string => describeProblem(show, list.reduce((a, b) => (b.value < a.value ? b : a)))
   switch (first.kind) {
     case 'bigStep':
-      return `${people} people take big steps, up to ${strideWords(Math.min(...list.map((p) => p.value)))}`
+      return `${people} people take big steps. ${worst()}`
     case 'tooFast':
-      return `${people} people cannot make it, up to ${strideWords(Math.min(...list.map((p) => p.value)))}`
-    case 'collision': {
-      const worst = list.reduce((a, b) => (b.value < a.value ? b : a))
-      return `${list.length} pairs come too close. ${describeProblem(show, worst)}`
-    }
+      return `${people} people cannot make it. ${worst()}`
+    case 'collision':
+      return `${list.length} pairs come too close. ${worst()}`
     case 'sameSpot':
       return `${people} people share ${list.length} spots`
     case 'offField':
@@ -157,6 +155,15 @@ export function describeProblems(show: Show, list: Problem[]): string {
     case 'prop':
       return `${people} people stand inside props`
   }
+}
+
+/** "Set 4", "Sets 1 to 6", "Sets 1, 3 and 8", "9 sets" */
+export function setsWords(show: Show, indexes: readonly number[]): string {
+  const name = (i: number): string => show.sets[i]!.name
+  const [first, last] = [indexes[0]!, indexes.at(-1)!]
+  if (indexes.length === 1) return `Set ${name(first)}`
+  if (indexes.length > 2 && last - first === indexes.length - 1) return `Sets ${name(first)} to ${name(last)}`
+  return indexes.length > 4 ? `${indexes.length} sets` : `Sets ${listWords(indexes.map(name))}`
 }
 
 // ───────────────────────── Moves
@@ -185,30 +192,15 @@ export function describeMove(show: Show, set: DrillSet, m: Move): string {
   return parts.join(', ')
 }
 
-/** "right" or "left" the short way round, for a turn in degrees. */
-export const turnWords = (from: number, to: number): string => {
-  const d = turnBetween(from, to)
-  return d === 0 ? 'no turn' : `${Math.abs(d)}° ${d > 0 ? 'left' : 'right'}`
-}
-
 // ───────────────────────── Notes
 
 /** A note is for everyone, for one of these groups, or for the section whose id it carries. */
-export const NOTE_GROUPS: { value: string; label: string; families: Section['family'][] }[] = [
-  { value: 'all', label: 'Everyone', families: ['woodwind', 'brass', 'percussion', 'guard', 'lead', 'other'] },
-  { value: 'winds', label: 'Winds', families: ['woodwind', 'brass'] },
-  { value: 'percussion', label: 'Percussion', families: ['percussion'] },
-  { value: 'guard', label: 'Guard', families: ['guard'] },
+export const NOTE_GROUPS: { value: string; label: string }[] = [
+  { value: 'all', label: 'Everyone' },
+  { value: 'winds', label: 'Winds' },
+  { value: 'percussion', label: 'Percussion' },
+  { value: 'guard', label: 'Guard' },
 ]
 
 export const audienceWords = (show: Show, audience: string): string =>
   NOTE_GROUPS.find((g) => g.value === audience)?.label ?? show.sections.find((s) => s.id === audience)?.name ?? 'Everyone'
-
-/** Whether a note belongs on this person's card. */
-export function noteIsFor(show: Show, note: TextNote, id: PerformerId): boolean {
-  const section = show.sections.find((s) => s.id === show.performers.find((p) => p.id === id)?.sectionId)
-  const group = NOTE_GROUPS.find((g) => g.value === note.audience)
-  // A note for a section that has since been deleted is better read by all than by nobody.
-  if (!group) return note.audience === section?.id || !show.sections.some((s) => s.id === note.audience)
-  return note.audience === 'all' || (!!section && group.families.includes(section.family))
-}

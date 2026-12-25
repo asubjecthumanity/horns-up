@@ -7,6 +7,7 @@ import type { PerformerId, Pt } from '@core/types'
 import { chartCamera } from '@app/chart/camera'
 import { closeShow, openShow, saveShow, settleUnsaved } from './documents'
 import { atSet, useStore, type Panel } from './store'
+import { undoThis } from './undo'
 
 const get = useStore.getState
 const openDialog = (kind: string, props?: Record<string, unknown>): void => get().setUi({ dialog: { kind, props } })
@@ -118,7 +119,7 @@ export const COMMANDS: Record<string, () => void> = {
     const name = s.show.sets[s.setIndex]!.name
     s.apply('Delete set', (show) => ops.deleteSet(show, s.setIndex))
     get().goToSet(Math.min(s.setIndex, get().show.sets.length - 1))
-    get().toast(`Deleted set ${name}`, 'info', { label: 'Undo', run: () => get().undo() })
+    get().toast(`Deleted set ${name}`, 'info', undoThis())
   },
   'set.next': () => get().goToSet(get().setIndex + 1),
   // From the middle of a move this lands on the set the move started from.
@@ -172,7 +173,7 @@ export const COMMANDS: Record<string, () => void> = {
   },
   'play.start': () => get().goToSet(0),
 
-  'help.tour': () => openDialog('tour'),
+  'help.tour': () => openDialog('sample', { tour: true }),
   'help.keys': () => openDialog('keys'),
   'help.sample': () => openDialog('sample'),
 }
@@ -235,12 +236,17 @@ export const TOOL_KEYS: Record<string, () => void> = {
 }
 
 export function startCommandServices(): () => void {
+  // Asked when the focus arrives: once any key is down, a clicked button counts as :focus-visible too.
+  let tabbedTo: EventTarget | null = null
+  const onFocus = (e: FocusEvent): void => {
+    tabbedTo = (e.target as HTMLElement).matches('button:focus-visible') ? e.target : null
+  }
   const onKey = (e: KeyboardEvent): void => {
     const s = get()
     if (s.screen !== 'editor' || typing() || s.dialog || document.querySelector('dialog[open]')) return
     const plain = !e.metaKey && !e.ctrlKey && !e.altKey
     // Buttons keep Space and Enter for themselves only when reached by keyboard.
-    if (e.key === ' ' && plain && !(document.activeElement as HTMLElement | null)?.matches('button:focus-visible')) {
+    if (e.key === ' ' && plain && (!tabbedTo || document.activeElement !== tabbedTo)) {
       e.preventDefault()
       return COMMANDS['play.toggle']!()
     }
@@ -275,6 +281,7 @@ export function startCommandServices(): () => void {
   document.addEventListener('copy', onCopy)
   document.addEventListener('paste', onPaste)
   window.addEventListener('keydown', onKey)
+  document.addEventListener('focusin', onFocus)
   const stopMenu = window.desk.onMenu((command) => {
     // While someone is typing, undo and select-all belong to the text.
     if (typing() && ['edit.undo', 'edit.redo', 'edit.selectAll'].includes(command)) {
@@ -288,6 +295,7 @@ export function startCommandServices(): () => void {
     document.removeEventListener('copy', onCopy)
     document.removeEventListener('paste', onPaste)
     window.removeEventListener('keydown', onKey)
+    document.removeEventListener('focusin', onFocus)
     stopMenu()
   }
 }

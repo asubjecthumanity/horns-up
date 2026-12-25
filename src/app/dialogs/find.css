@@ -1,0 +1,12 @@
+.find-box { min-height: 38px; margin-top: 3px; font-size: var(--t-m); }
+.find-box::placeholder { color: var(--ink-3); opacity: 1; }
+/* A fixed height, so the dialog does not jump about while typing. */
+.find-results { height: 292px; margin-top: var(--s2); overflow: auto; }
+.find-list { display: grid; }
+.find-list li { display: flex; align-items: center; gap: var(--s2); min-height: 32px; padding: 4px 10px; border-radius: var(--r-s); font-size: var(--t-s); }
+.find-list b { font-weight: 600; white-space: pre-wrap; }
+.find-list li > span:last-child { margin-left: auto; color: var(--ink-2); }
+.find-list li[aria-selected='true'] { background: var(--go); color: var(--go-ink); }
+.find-list li[aria-selected='true'] > span:last-child { color: inherit; }
+.find-list li[aria-selected='true'] .sp-swatch { outline: 1px solid var(--go-ink); }
+.find-hint { margin-top: var(--s3); color: var(--ink-2); font-size: var(--t-s); }
