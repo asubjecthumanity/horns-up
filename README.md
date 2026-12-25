@@ -1,6 +1,6 @@
 # Horns Up
 
-Free drill writing software for marching bands, on Mac and Windows. No account, no subscription, and it works with no internet.
+Free drill writing software for marching bands, on Mac and Windows. No account, no subscription, and it works with no internet. Download it at [hornsup.freemanmiller.net](https://hornsup.freemanmiller.net).
 
 You draw a set, say how many counts it takes to get there, and Horns Up works out who walks where. It shows the move on the chart and from the stands, tells you when a step is too big or two people will bump, and prints dot cards that match.
 
@@ -20,9 +20,16 @@ The [manual](docs/MANUAL.md) covers all of it. It is also in the app, under Help
 
 ## Install
 
-**Mac** (macOS 13 or later, Apple silicon or Intel): open the `.dmg` and drag Horns Up to Applications. The app is not signed with an Apple certificate yet, so the first time you open it, macOS will refuse. Go to System Settings, Privacy and Security, and choose Open Anyway.
+| Computer | Download |
+|---|---|
+| Mac with Apple silicon (M1 or later) | [Horns-Up-1.0.0-mac-arm64.dmg](https://github.com/asubjecthumanity/horns-up/releases/latest/download/Horns-Up-1.0.0-mac-arm64.dmg) |
+| Mac with an Intel processor | [Horns-Up-1.0.0-mac-x64.dmg](https://github.com/asubjecthumanity/horns-up/releases/latest/download/Horns-Up-1.0.0-mac-x64.dmg) |
+| Windows 10 or 11 | [Horns-Up-1.0.0-windows-x64.exe](https://github.com/asubjecthumanity/horns-up/releases/latest/download/Horns-Up-1.0.0-windows-x64.exe) |
+| Windows on ARM | [Horns-Up-1.0.0-windows-arm64.exe](https://github.com/asubjecthumanity/horns-up/releases/latest/download/Horns-Up-1.0.0-windows-arm64.exe) |
 
-**Windows** 10 or 11: run the `.exe`. It is not signed yet either, so Windows may show a blue "Windows protected your PC" box. Choose More info, then Run anyway.
+**Mac** (macOS 13 or later): open the `.dmg` and drag Horns Up to Applications. The app is not signed with an Apple certificate yet, so the first time you open it, macOS will refuse. Go to System Settings, Privacy & Security, and choose Open Anyway.
+
+**Windows:** run the `.exe`. It is not signed yet either, so Windows may show a blue "Windows protected your PC" box. Choose More info, then Run anyway.
 
 ## Work on it
 
