@@ -375,6 +375,14 @@ export class ChartController {
     } else s.select(s.show.performers.filter((q) => q.sectionId === person.sectionId).map((q) => q.id))
   }
 
+  /** A right-click means the person under it, unless they are already part of the selection. */
+  chooseForMenu(sx: number, sy: number): void {
+    const s = get()
+    const dot = this.hitDot(sx, sy)
+    const id = dot < 0 ? null : s.show.performers[dot]!.id
+    if (id && !s.selection.includes(id)) s.select([id])
+  }
+
   leave(): void {
     this.pointer = null
     if (this.hover !== -1 || this.hoverFormId) {

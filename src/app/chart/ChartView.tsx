@@ -192,6 +192,7 @@ export function ChartView(): ReactNode {
         onContextMenu={(e) => {
           e.preventDefault()
           if (engine.controller?.draft) return
+          engine.controller?.chooseForMenu(...at(e))
           setMenu({ x: e.clientX, y: e.clientY })
         }}
       />

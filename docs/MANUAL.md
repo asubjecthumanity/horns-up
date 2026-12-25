@@ -2,7 +2,7 @@
 
 Coverdown is for writing marching band drill: where everyone stands, how they get there, and what they are told about it. This manual is arranged by job. You do not have to read it in order.
 
-Shortcuts are written for a Mac. On Windows, use Ctrl for Cmd and Alt for Option. Press Cmd+/ at any time for the full list, which you can search.
+Shortcuts are written for a Mac. On Windows, use Ctrl for Cmd and Alt for Option. Press Cmd+/ at any time for a full list of shortcuts, which you can search.
 
 ## Start here
 

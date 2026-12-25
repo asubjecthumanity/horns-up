@@ -51,7 +51,7 @@ export const menus = (mac: boolean) => ({
     ['Turn 90° left', 'arrange.rotateLeft'],
     'line',
     ['Swap two performers', 'arrange.swap', 'CmdOrCtrl+Shift+X'],
-    ['Find the shortest paths', 'arrange.assign', 'CmdOrCtrl+Shift+A'],
+    ['Find the easiest paths', 'arrange.assign', 'CmdOrCtrl+Shift+A'],
     ['Find lines, arcs and blocks', 'arrange.findForms'],
     ['Release form', 'arrange.releaseForm'],
   ],
@@ -74,6 +74,7 @@ export const menus = (mac: boolean) => ({
   ],
   Help: [
     ['Learn the basics', 'help.tour'],
+    ['Manual', 'help.manual', 'F1'],
     ['Keyboard shortcuts', 'help.keys', 'CmdOrCtrl+/'],
     ['Open the sample show', 'help.sample'],
   ],

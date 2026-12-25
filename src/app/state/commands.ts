@@ -146,7 +146,7 @@ export const COMMANDS: Record<string, () => void> = {
     if (s.setIndex === 0) return s.toast('The opening set has no move into it. Go to a later set.')
     const ids = s.selection.length > 1 ? s.selection : s.show.performers.map((p) => p.id)
     const before = s.show
-    s.apply('Find the shortest paths', (show) => reassignSet(show, s.setIndex, ids, { mode: 'easy', withinSections: true }))
+    s.apply('Find the easiest paths', (show) => reassignSet(show, s.setIndex, ids, { mode: 'easy', withinSections: true }))
     get().toast(get().show === before ? 'Everyone already has the shortest path.' : 'Reassigned within each section. The picture is unchanged.', 'good')
   },
   'arrange.findForms': () => {
@@ -183,12 +183,13 @@ export const COMMANDS: Record<string, () => void> = {
   'play.start': () => get().goToSet(0),
 
   'help.tour': () => openDialog('sample', { tour: true }),
+  'help.manual': () => openDialog('manual'),
   'help.keys': () => openDialog('keys'),
   'help.sample': () => openDialog('sample'),
 }
 
 /** Commands that make sense on the start screen, before any show is open. */
-const ALWAYS = new Set(['file.new', 'file.open', 'file.import', 'help.sample', 'help.keys', 'help.tour'])
+const ALWAYS = new Set(['file.new', 'file.open', 'file.import', 'help.sample', 'help.keys', 'help.manual', 'help.tour'])
 
 export function run(command: string): void {
   if (get().screen !== 'editor' && !ALWAYS.has(command)) return

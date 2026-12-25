@@ -34,7 +34,7 @@ export function TitleBar(): ReactNode {
       />
       <div className="title-right">
         <IconButton icon={theme === 'lot' ? 'sun' : 'moon'} label={theme === 'lot' ? 'Switch to day colors' : 'Switch to parking-lot colors'} onClick={() => useSettings.getState().set({ theme: theme === 'lot' ? 'day' : 'lot' })} />
-        <IconButton icon="help" label="Keyboard shortcuts" keys="Mod+/" onClick={() => run('help.keys')} />
+        <IconButton icon="help" label="Manual" keys="F1" onClick={() => run('help.manual')} />
         <Button icon="phone" onClick={() => run('file.share')}>Send to performers</Button>
         <Button icon="print" onClick={() => run('file.export')}>Print</Button>
         <IconButton icon={panelOpen ? 'right' : 'left'} label={panelOpen ? 'Hide the side panel' : 'Show the side panel'} onClick={() => setUi({ panelOpen: !panelOpen })} />

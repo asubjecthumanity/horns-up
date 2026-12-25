@@ -1,0 +1,17 @@
+.manual { display: grid; grid-template-columns: 232px 1fr; gap: var(--s5); height: min(66vh, 640px); }
+.manual nav { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; padding: 3px; }
+.manual nav .input { flex: none; margin-bottom: var(--s2); }
+.manual nav button { padding: 6px var(--s2); border: 0; border-radius: var(--r-s); background: none; color: var(--ink); font: 520 var(--t-s) / 1.3 var(--font); text-align: left; cursor: pointer; }
+.manual nav button:hover { background: var(--go-soft); }
+.manual-page { overflow-y: auto; padding-right: var(--s4); line-height: 1.55; }
+.manual-page > * { max-width: 68ch; }
+.manual-page section + section { margin-top: var(--s6); }
+.manual-page h3 { margin-bottom: var(--s2); font-size: var(--t-l); }
+.manual-page h4 { margin: var(--s4) 0 var(--s1); font-size: var(--t-m); }
+.manual-page p, .manual-page ul, .manual-page ol { margin: 0 0 var(--s3); }
+.manual-page ul, .manual-page ol { padding-left: 1.4em; }
+.manual-page ul { list-style: disc; }
+.manual-page ol { list-style: decimal; }
+.manual-page li + li { margin-top: var(--s1); }
+.manual-page mark { border-radius: 2px; background: var(--flag); color: var(--flag-ink); }
+@media (max-width: 760px) { .manual { grid-template-columns: 1fr; } .manual nav button { display: none; } }

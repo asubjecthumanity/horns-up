@@ -5,6 +5,7 @@ import { ExportDialog } from './ExportDialog'
 import { FindDialog } from './FindDialog'
 import { ImportDialog } from './ImportDialog'
 import { KeysDialog } from './KeysDialog'
+import { ManualDialog } from './ManualDialog'
 import { NewShowDialog } from './NewShowDialog'
 import { Rehearsal } from './Rehearsal'
 import { RewriteDialog } from './RewriteDialog'
@@ -23,6 +24,7 @@ const DIALOGS: Record<string, ComponentType<{ onClose: () => void } & Record<str
   settings: SettingsDialog,
   find: FindDialog,
   keys: KeysDialog,
+  manual: ManualDialog,
   sample: SampleLoader,
   countSheet: CountSheet,
   score: ScoreDialog as ComponentType<{ onClose: () => void } & Record<string, unknown>>,
