@@ -1,7 +1,7 @@
 /** Plain English for people, problems and moves, the way a director would say it across a parking lot. */
 import type { Problem } from './checks'
 import { strideOf } from './checks'
-import { formatSteps } from './coords'
+import { strideTenths } from './coords'
 import { compileShow } from './motion'
 import { labelOf } from './ops'
 import type { DrillSet, Move, PerformerId, Pt, Show } from './types'
@@ -15,11 +15,11 @@ export const tidy = (v: number): string => String(Number(v.toFixed(2)))
 
 export const stepsWords = (v: number): string => `${tidy(v)} ${Number(v.toFixed(2)) === 1 ? 'step' : 'steps'}`
 
-/** "6.4 to 5", never split over two lines. Rounded down, so a step is never described as easier than it is. */
+/** "6.4 to 5", never split over two lines. */
 export function strideWords(stepsToFive: number): string {
   if (!Number.isFinite(stepsToFive)) return 'standing still'
   if (stepsToFive > 32) return 'tiny steps'
-  return `${formatSteps(Math.floor(stepsToFive * 10 + 0.005) / 10)}\u00a0to\u00a05`
+  return `${strideTenths(stepsToFive) / 10}\u00a0to\u00a05`
 }
 
 /** 8 to 5 is 22.5 inches. */
@@ -201,6 +201,3 @@ export const NOTE_GROUPS: { value: string; label: string }[] = [
   { value: 'percussion', label: 'Percussion' },
   { value: 'guard', label: 'Guard' },
 ]
-
-export const audienceWords = (show: Show, audience: string): string =>
-  NOTE_GROUPS.find((g) => g.value === audience)?.label ?? show.sections.find((s) => s.id === audience)?.name ?? 'Everyone'

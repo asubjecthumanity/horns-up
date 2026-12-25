@@ -9,7 +9,7 @@ import { useStore } from '@app/state/store'
 import { secondsOf } from '@app/track/draw'
 import { barsOfSet, seconds, whoMoves } from '@app/track/words'
 import { Button, Dialog, IconButton, Switch } from '@app/ui/kit'
-import { cellText, COLUMNS, pasteCells, typeCell, type Column } from './countCells'
+import { cellText, COLUMNS, pasteCells, pasteRefusal, refusal, typeCell, type Column } from './countCells'
 import './count-sheet.css'
 
 const HEADS: Record<Column, string> = { name: 'Set', counts: 'Counts', hold: 'Hold', letter: 'Letter', note: 'What happens' }
@@ -41,10 +41,19 @@ export function CountSheet({ onClose }: { onClose: () => void }): ReactNode {
   const type = useCallback((at: Spot, text: string): void => {
     const s = useStore.getState()
     const adding = at.row >= s.show.sets.length
+    const refused = refusal(at.column, text)
+    if (refused) {
+      // The old number is back in the cell by now. Say why, and what was typed, in case it was a slip.
+      if (text.trim() || !adding) s.toast(`${text.trim() ? `“${text.trim().slice(0, 20)}” changed nothing. ` : ''}${refused}`)
+      return
+    }
     s.apply(adding ? 'Add set' : `Change ${HEADS[at.column].toLowerCase()}`, (sh) => typeCell(sh, at.row, at.column, text, slide))
   }, [slide])
   const paste = useCallback((at: Spot, text: string): void => {
-    useStore.getState().apply('Paste into count sheet', (sh) => pasteCells(sh, at.row, at.column, text, slide))
+    const s = useStore.getState()
+    s.apply('Paste into count sheet', (sh) => pasteCells(sh, at.row, at.column, text, slide))
+    const refused = pasteRefusal(at.column, text)
+    if (refused) s.toast(refused)
   }, [slide])
   const addAfter = useCallback((index: number): void => {
     useStore.getState().apply('Add set', (sh) => addSet(sh, Math.min(index, sh.sets.length - 1), sh.sets[index]?.counts || 16))

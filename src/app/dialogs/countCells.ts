@@ -11,6 +11,7 @@ export const COLUMNS = ['name', 'counts', 'hold', 'letter', 'note'] as const
 export type Column = (typeof COLUMNS)[number]
 
 const USUAL = 16
+const MOST = 512
 
 /** Letters that fall while this set is marched or held, as on the printed count sheet. */
 export function marksIn(show: Show, row: number): Music['marks'] {
@@ -40,12 +41,24 @@ export function readCounts(text: string): number | null {
   return clean.split('+').reduce((sum, term) => sum + term.split('*').reduce((product, n) => product * Number(n), 1), 0)
 }
 
-/** Typing in the row after the last set adds one. Text that cannot be a number changes nothing. */
+/**
+ * What is allowed, when this text cannot go in this column. Nothing is rounded to fit: 1000 is more likely a slip for
+ * 100 than a wish for 512, and every letter and tempo after the set would move with it.
+ */
+export function refusal(column: Column, text: string): string | null {
+  if (column !== 'counts' && column !== 'hold') return null
+  const least = column === 'counts' ? 1 : 0
+  const n = column === 'hold' && !text.trim() ? 0 : readCounts(text)
+  if (n !== null && n >= least && n <= MOST) return null
+  return `${column === 'counts' ? 'Counts' : 'A hold'} can be a whole number from ${least} to ${MOST}, or a sum like 8+8.`
+}
+
+/** Typing in the row after the last set adds one. A number that is refused changes nothing. */
 export function typeCell(show: Show, row: number, column: Column, text: string, slide: MusicSlide): Show {
   const value = text.trim()
+  if (refusal(column, value)) return show
   if (row >= show.sets.length) {
     if (!value) return show
-    if ((column === 'counts' || column === 'hold') && readCounts(value) === null) return show
     const last = show.sets.length - 1
     const added = addSet(show, last, show.sets[last]!.counts || USUAL)
     return typeCell(added, last + 1, column, text, slide)
@@ -53,14 +66,10 @@ export function typeCell(show: Show, row: number, column: Column, text: string, 
   switch (column) {
     case 'name':
       return value && value !== show.sets[row]!.name ? mapSet(show, row, (set) => ({ ...set, name: value.slice(0, 8) })) : show
-    case 'counts': {
-      const n = readCounts(value)
-      return n ? resizeSet(show, row, Math.min(512, n), slide) : show
-    }
-    case 'hold': {
-      const n = value ? readCounts(value) : 0
-      return n === null ? show : setHold(show, row, Math.min(512, n), slide)
-    }
+    case 'counts':
+      return resizeSet(show, row, readCounts(value)!, slide)
+    case 'hold':
+      return setHold(show, row, readCounts(value || '0')!, slide)
     case 'letter':
       return typeLetters(show, row, value)
     case 'note':
@@ -84,19 +93,26 @@ function typeLetters(show: Show, row: number, value: string): Show {
   return { ...show, music }
 }
 
+/** A block copied from a spreadsheet, as the cells it lands in. */
+const blockOf = (column: Column, text: string): { column: Column; text: string }[][] =>
+  text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map((line) =>
+    line.split('\t').flatMap((cell, c) => {
+      const to = COLUMNS[COLUMNS.indexOf(column) + c]
+      return to ? [{ column: to, text: cell }] : []
+    }))
+
 /** Fills a block copied from a spreadsheet, starting at one cell. */
-export function pasteCells(show: Show, row: number, column: Column, text: string, slide: MusicSlide): Show {
-  const from = COLUMNS.indexOf(column)
-  return text
-    .replace(/\r\n?/g, '\n')
-    .replace(/\n+$/, '')
-    .split('\n')
-    .reduce((next, line, r) => {
-      // Blank lines in the copied block must not shift the rows under them.
-      const target = Math.min(row + r, next.sets.length)
-      return line.split('\t').reduce((sh, cell, c) => {
-        const to = COLUMNS[from + c]
-        return to ? typeCell(sh, target, to, cell, slide) : sh
-      }, next)
-    }, show)
+export const pasteCells = (show: Show, row: number, column: Column, text: string, slide: MusicSlide): Show =>
+  blockOf(column, text).reduce((next, cells, r) => {
+    // Blank lines in the copied block must not shift the rows under them.
+    const target = Math.min(row + r, next.sets.length)
+    return cells.reduce((sh, cell) => typeCell(sh, target, cell.column, cell.text, slide), next)
+  }, show)
+
+/** What a pasted block says that no cell can take, in words. An empty cell is not worth a word. */
+export function pasteRefusal(column: Column, text: string): string | null {
+  const refused = blockOf(column, text).flat().filter((cell) => cell.text.trim() && refusal(cell.column, cell.text))
+  if (!refused.length) return null
+  const said = [...new Set(refused.map((cell) => `“${cell.text.trim().slice(0, 20)}”`))]
+  return `${said.slice(0, 3).join(', ')}${said.length > 3 ? ` and ${said.length - 3} more` : ''} changed nothing. ${refusal(refused[0]!.column, refused[0]!.text)}`
 }

@@ -12,6 +12,7 @@ import { formInterval, formSpots, isClosed } from './forms'
 import { circleThrough, dist, headingOf, lerp, makeTrack, rotate, trackAt, turnBetween } from './geometry'
 import { newId } from './ids'
 import { ALONE, atEdge, blockFiles, leavesGap, onField, placeOf, type Picture, type Place, type SectionOf } from './lines'
+import { leaveMoves } from './moves'
 import { changeSection, labelOf, sortPerformers } from './ops'
 import { listWords, peopleWords, plural, sectionNoun, stepsWords } from './words'
 
@@ -110,7 +111,7 @@ export interface RewritePlan {
   score: number
 }
 
-/** Shifts smaller than this are ignored, the same as in changesSince. */
+/** Shifts smaller than this are ignored: half of the finest step a dot sheet prints. */
 const TOLERANCE = 0.125
 
 export interface Rewriter {
@@ -156,7 +157,8 @@ export function makeRewriter(show: Show, situation: Situation): Rewriter {
       if (!performers) crews.set(crewKey, (performers = engine.crew(crewKey)))
       const roster = performers
       // An open spot stays in the drill as a vacancy, so the sets themselves do not change.
-      const sets = crewKey === 'open' ? show.sets : show.sets.map((_, i) => onlyWith(setAt(i, choices[i]!, i ? choices[i - 1]! : null), roster))
+      const made = crewKey === 'open' ? show.sets : show.sets.map((_, i) => setAt(i, choices[i]!, i ? choices[i - 1]! : null))
+      const sets = crewKey === 'open' ? made : made.map((set, i) => onlyWith(set, roster, made[i - 1]))
       if (!before.length) show.sets.forEach((_, i) => before.push(realProblems(show, i, vacant)))
       return measure(show, { ...show, performers: roster, sets }, option, choices, engine, before)
     },
@@ -164,12 +166,12 @@ export function makeRewriter(show: Show, situation: Situation): Rewriter {
 }
 
 /** An open spot that was given away is gone from every set, even one where the new person was sent elsewhere. */
-function onlyWith(set: DrillSet, roster: Performer[]): DrillSet {
+function onlyWith(set: DrillSet, roster: Performer[], prev: DrillSet | undefined): DrillSet {
   if (Object.keys(set.positions).length === roster.length) return set
   const here = new Set(roster.map((p) => p.id))
   const extra = Object.keys(set.positions).filter((id) => !here.has(id))
   const pic = extra.reduce((p, id) => emptySpot(p, id), set as Picture)
-  return { ...set, positions: pic.positions, facings: pic.facings, forms: pic.forms, moves: dropFromMoves(set.moves, new Set(extra)) }
+  return { ...set, positions: pic.positions, facings: pic.facings, forms: pic.forms, moves: leaveMoves(set.moves, new Set(extra), prev?.positions) }
 }
 
 interface Engine {
@@ -183,6 +185,9 @@ interface Engine {
   /** Needs a new card even if no dot changes: a new instrument or a new name on the spot. */
   relabelled: PerformerId[]
 }
+
+/** Stands in for someone while they look for a new spot. */
+const HELD = 'held'
 
 const sectionLookup = (show: Show): SectionOf => {
   const by = new Map(show.performers.map((p) => [p.id, p.sectionId]))
@@ -208,12 +213,15 @@ function engineFor(show: Show, situation: Situation): Engine {
       picture: (set, choice) => ids.reduce((pic, id) => vacate(pic, id, how(choice, id), takers[id], sectionOf), asIs(set)),
       moves: (set, choice, before, now, prev, prevSet) => {
         let moves = set.moves
+        let at = prevSet.positions
         for (const id of ids) {
           const taker = takers[id]
           const steps = how(choice, id) === 'fill' && how(before, id) === 'fill'
-          if (taker && how(choice, id) === 'fill') moves = dropFromMoves(moves, new Set([taker]))
-          moves = steps ? renameInMoves(moves, { [id]: taker! }) : dropFromMoves(moves, new Set([id]))
-          if (taker && how(before, id) === 'fill' && !steps) moves = dropFromMoves(moves, new Set([taker]))
+          if (taker && (how(choice, id) === 'fill' || how(before, id) === 'fill')) moves = leaveMoves(moves, new Set([taker]), at)
+          if (steps) {
+            moves = renameInMoves(moves, { [id]: taker! })
+            at = { ...at, [taker!]: at[id]! }
+          } else moves = leaveMoves(moves, new Set([id]), at)
         }
         const takerIds = new Set(ids.map((id) => takers[id]).filter((t): t is string => !!t))
         return bendStops(moves, set, prevSet, now, prev, takerIds)
@@ -260,7 +268,7 @@ function engineFor(show: Show, situation: Situation): Engine {
           const spot = takes(choice, k)
           if (spot && takes(before, k) === spot) moves = renameInMoves(moves, { [spot]: id })
           else {
-            if (spot) moves = dropFromMoves(moves, new Set([spot]))
+            if (spot) moves = leaveMoves(moves, new Set([spot]), prevSet.positions)
             const ref = refOf(choice, k)
             if (ref) moves = marchWith(moves, id, ref, now, prev, set.counts)
           }
@@ -290,19 +298,22 @@ function engineFor(show: Show, situation: Situation): Engine {
     const { id, sectionId: into, spot } = situation
     const without = show.performers.filter((p) => p.id !== id)
     const buddy = buddiesFor({ ...show, performers: without }, into, 1)[0]
-    const after: SectionOf = (p) => (p === id ? into : sectionOf(p))
+    const after: SectionOf = (p) => (p === id ? into : sectionOf(p === HELD ? id : p))
     return {
       sectionOf,
       relabelled: [id],
       picture: (set, choice) => {
         if (choice === 'stay') return asIs(set)
-        const left = vacate(asIs(set), id, choice === 'hole' ? 'hole' : 'close', undefined, sectionOf)
+        // The nearest gap in the line is the one they have just made. Their old spot counts as taken until they stand
+        // somewhere else, so a hole that was asked for is really there.
+        if (choice === 'hole') return emptySpot(arrive(stepInto(asIs(set), id, HELD), id, buddy, 'end', show, after), HELD)
+        const left = vacate(asIs(set), id, 'close', undefined, sectionOf)
         if (choice === 'spot' && spot) return stepInto(left, spot, id)
         return arrive(left, id, buddy, 'end', show, after)
       },
       moves: (set, choice, before, now, prev, prevSet) => {
         if (choice === 'stay' && before === 'stay') return set.moves
-        let moves = dropFromMoves(set.moves, new Set([id]))
+        let moves = leaveMoves(set.moves, new Set([id]), prevSet.positions)
         if (choice === 'spot' && before === 'spot' && spot) moves = renameInMoves(moves, { [spot]: id })
         else if (buddy && choice !== 'stay' && before !== 'stay') moves = marchWith(moves, id, buddy, now, prev, set.counts)
         return bendStops(moves, set, prevSet, now, prev, new Set([id]))
@@ -326,9 +337,9 @@ function engineFor(show: Show, situation: Situation): Engine {
     sectionOf,
     relabelled: [],
     picture: (set, choice) => (choice === 'trade' ? exchange(asIs(set), a, b) : asIs(set)),
-    moves: (set, choice, before) =>
+    moves: (set, choice, before, _now, _prev, prevSet) =>
       // A path shaped for one person's walk only fits the other when both ends of it changed hands.
-      choice === before ? (choice === 'trade' ? renameInMoves(set.moves, pair) : set.moves) : dropFromMoves(set.moves, new Set([a, b])),
+      choice === before ? (choice === 'trade' ? renameInMoves(set.moves, pair) : set.moves) : leaveMoves(set.moves, new Set([a, b]), prevSet.positions),
     crewKey: () => 'same',
     crew: () => show.performers,
     gaps: () => ({ open: [], filled: 0 }),
@@ -614,13 +625,6 @@ function joinBlock(pic: Picture, form: Form, id: PerformerId, k: number, show: S
 
 // ───────────────────────── Moves
 
-const dropFromMoves = (moves: Move[], ids: ReadonlySet<PerformerId>): Move[] =>
-  moves.some((m) => m.performerIds.some((id) => ids.has(id)))
-    ? moves
-        .map((m) => (m.performerIds.some((id) => ids.has(id)) ? { ...m, performerIds: m.performerIds.filter((id) => !ids.has(id)) } : m))
-        .filter((m) => m.performerIds.length > 0)
-    : moves
-
 const renameInMoves = (moves: Move[], names: Record<PerformerId, PerformerId>): Move[] =>
   moves.map((m) => {
     if (!m.performerIds.some((id) => names[id])) return m
@@ -799,7 +803,8 @@ function measure(old: Show, show: Show, option: Option, choices: Choice[], engin
       largestShift: moves.reduce((m, v) => Math.max(m, v.shift), 0),
       // Two people trading on both ends of a move walk the very same two paths; only which clash gets named can differ.
       ...compareProblems(before[index]!, realProblems(show, index, vacantAfter), choices[index] === 'trade' && choices[index - 1] === 'trade' ? Infinity : 1.5),
-      gaps: open,
+      // A spot with somebody standing on it is no gap, whoever they are.
+      gaps: open.filter((p) => !here.some((q) => dist(set.positions[q.id]!, p) < 1)),
       filled,
     }
   })

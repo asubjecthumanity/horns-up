@@ -53,8 +53,8 @@ export interface BookDot {
   at: Pt
   /** Tenths: 80 is 8 to 5. 0 when they stand still. */
   step10: number
-  /** Whole count on the way, and where they are on it. */
-  mid: { count: number; at: Pt } | null
+  /** Whole count on the way, and where they are on it. `told` when one of the lines already says so. */
+  mid: { count: number; at: Pt; told: boolean } | null
   /** Interior corners of the walk, with the count each is reached on; first and last are leaving and arriving. */
   legs: { t: number; x: number; y: number }[]
   /** New facing, when it changes here. */
@@ -68,7 +68,7 @@ export interface Book extends Heading {
   dots: BookDot[][]
 }
 
-export const FLAG = { path: 1, facing: 2, lines: 4, changed: 8, moves: 16 } as const
+export const FLAG = { path: 1, facing: 2, lines: 4, changed: 8, moves: 16, told: 32 } as const
 
 export const midCount = (counts: number): number => Math.round(counts / 2)
 
@@ -160,7 +160,7 @@ export function openBook(packed: Uint8Array): Book {
     let mid: BookDot['mid'] = null
     if (flag & FLAG.moves && counts > 1) {
       const near = legAt(list, midCount(counts))
-      mid = { count: midCount(counts), at: { x: (Math.round(near.x * QUANTUM) + signed()) / QUANTUM, y: (Math.round(near.y * QUANTUM) + signed()) / QUANTUM } }
+      mid = { count: midCount(counts), at: { x: (Math.round(near.x * QUANTUM) + signed()) / QUANTUM, y: (Math.round(near.y * QUANTUM) + signed()) / QUANTUM }, told: !!(flag & FLAG.told) }
     }
     return { at: spot(p, s), step10: steps[p]![s]!, mid, legs: list, facing: facings[p]![s]!, lines: lines[p]![s]!, changed: !!(flag & FLAG.changed) }
   })

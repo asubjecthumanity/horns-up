@@ -5,37 +5,13 @@
 import '@app/styles/tokens.css'
 import './style.css'
 import type { Pt } from '@core/types'
-import { depthWords, faceWords, sideWords, stepWords } from '../phrases'
+import { hasWords } from '@core/text'
+import { depthWords, faceWords, sideWords, strideLabel } from '../phrases'
+import { h, icon } from './dom'
 import { fromBase64, openBook, spotOf, type Book } from './format'
+import { helpFor } from './help'
 import { closeUp, drawScene, readColors, toField, wholeField, type Camera, type Scene } from './picture'
 import { Timekeeper } from './sound'
-
-// ───────────────────────── Small tools
-
-type Props = Partial<Omit<HTMLButtonElement & HTMLInputElement & HTMLTextAreaElement, 'style' | 'type'>> & { type?: string; htmlFor?: string; aria?: Record<string, string> }
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: (Node | string | null | false)[]): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag)
-  const { aria, ...rest } = props
-  Object.assign(el, rest)
-  for (const k in aria) el.setAttribute(k === 'role' ? k : `aria-${k}`, aria[k]!)
-  for (const c of children) if (c) el.append(c)
-  return el
-}
-const SHAPES: Record<string, string> = {
-  left: 'M15 4 7 12l8 8', right: 'm9 4 8 8-8 8', down: 'm5 9 7 7 7-7', close: 'm6 6 12 12M18 6 6 18',
-  play: 'M7 4v16l13-8z', pause: 'M8 4v16M16 4v16', again: 'M5 5v5h5M5.5 10a7.5 7.5 0 1 1-.6 5',
-  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2m0-14-2 2M7 17l-2 2', moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z',
-}
-function icon(name: string, size = 24): SVGSVGElement {
-  const ns = 'http://www.w3.org/2000/svg'
-  const svg = document.createElementNS(ns, 'svg')
-  const path = document.createElementNS(ns, 'path')
-  const solid = name === 'play'
-  for (const [k, v] of Object.entries({ width: size, height: size, viewBox: '0 0 24 24', fill: solid ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': name === 'pause' ? 5 : 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, String(v))
-  path.setAttribute('d', SHAPES[name]!)
-  svg.append(path)
-  return svg
-}
 
 /** Storage is closed to pages opened in some previews. The book still works, it just forgets. */
 const memory: Record<string, string> = {}
@@ -112,7 +88,7 @@ const stepLine = (i: number): string => {
   const s = book.dots[me]![i]!.step10
   if (!s) return 'Stand still'
   if (s > 320) return 'Tiny steps'
-  return `${stepWords(s / 10)}${s < 70 ? ', big steps' : s > 105 ? ', small steps' : ''}`
+  return `${strideLabel(s / 10)}${s < 70 ? ', big steps' : s > 105 ? ', small steps' : ''}`
 }
 
 const dark = (): boolean => (prefs.theme ? prefs.theme === 'lot' : window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -186,14 +162,12 @@ function choosePerson(): void {
   let close = (): void => undefined
   const fill = (query: string): void => {
     list.textContent = ''
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
     let section = -1
     let n = 0
     for (const i of readers) {
       const p = book.people[i]!
       const s = book.sections[p.section]
-      const text = `${p.label} ${p.name} ${s ? s.name : ''}`.toLowerCase()
-      if (!words.every((w) => text.includes(w))) continue
+      if (!hasWords(`${p.label} ${p.name} ${s ? s.name : ''}`, query)) continue
       n++
       if (p.section !== section && s) list.append(h('h2', {}, s.name))
       section = p.section
@@ -224,6 +198,8 @@ function goTo(next: number, at?: number): void {
 
 let refresh = (): void => undefined
 let frame = 0
+/** The set to come back to when the page is loaded again. */
+let kept = recall<string>(`${KEY}set`, '')
 
 function stop(): void {
   if (!keeper.playing) return
@@ -304,6 +280,8 @@ function main(): void {
   const next = h('button', { className: 'arrow', type: 'button', aria: { label: 'Next set' }, onclick: () => turnTo(set + 1) }, icon('right', 28))
   const words = h('p', { className: 'words', aria: { live: 'polite' } })
   const extra = h('ul', { className: 'extra' })
+  const noteButton = h('button', { type: 'button', onclick: writeNote })
+  const helpButton = h('button', { type: 'button', onclick: explain }, 'How to read this')
   const beat = h('div', { className: 'beat hidden', aria: { hidden: 'true' } })
   const before = h('button', { type: 'button', onclick: () => turnTo(set - 1) })
   const after = h('button', { type: 'button', onclick: () => turnTo(set + 1) })
@@ -387,6 +365,7 @@ function main(): void {
     number.textContent = s.name
     number.classList.toggle('long', s.name.length > 3)
     number.setAttribute('aria-label', `Set ${s.name}. Show all sets`)
+    if (kept !== s.id) keep(`${KEY}set`, (kept = s.id))
     meta.textContent = ''
     meta.append(h('strong', {}, set === 0 ? (s.hold ? `Start, hold ${s.hold}` : 'Start here') : `${plural(s.counts, 'count')}${s.hold ? `, hold ${s.hold}` : ''}`))
     for (const m of s.marks) meta.append(h('span', { className: 'mark' }, m))
@@ -397,11 +376,12 @@ function main(): void {
     const line = (text: string, className = ''): void => void extra.append(h('li', { className }, text))
     if (dot.changed) line(`Changed since ${book.since}`, 'changed')
     if (set) line(stepLine(set))
-    if (dot.mid) line(`Count ${dot.mid.count}: ${spotLine(dot.mid.at)}`)
+    if (dot.mid && !dot.mid.told) line(`Count ${dot.mid.count}: ${spotLine(dot.mid.at)}`)
     if (dot.facing !== null) line(faceWords(dot.facing))
     for (const l of dot.lines) line(l, 'note')
     const mine = notes[personalKey(set)]
-    extra.append(h('li', {}, h('button', { type: 'button', className: 'mine', onclick: writeNote }, mine ? `My note: ${mine}` : 'Add my own note')))
+    if (mine) line(`My note: ${mine}`, 'note')
+    noteButton.textContent = mine ? 'Change my note' : 'Add my own note'
 
     previous.disabled = set === 0
     next.disabled = set === book.sets.length - 1
@@ -437,7 +417,9 @@ function main(): void {
       h('button', { className: 'who', type: 'button', aria: { label: `${person.label} ${person.name}. Choose someone else` }, onclick: choosePerson }, h('b', {}, person.label), h('span', {}, person.name || (book.sections[person.section] || { name: '' }).name), icon('down', 16)),
       h('button', { className: 'tool', type: 'button', onclick: quiz }, 'Quiz me'),
       theme),
-    h('section', { className: 'now', aria: { label: 'Your dot' } }, h('div', { className: 'head' }, number, meta, previous, next), words, extra),
+    h('div', { className: 'head' }, number, meta, h('div', { className: 'turn' }, previous, next)),
+    words,
+    h('section', { className: 'now', aria: { label: 'About this dot' } }, extra, h('div', { className: 'links' }, helpButton, noteButton)),
     h('section', { className: 'field', aria: { label: 'Field' } }, picture.el, beat, views),
     h('section', { className: 'play', aria: { label: 'Play' } },
       h('div', { className: 'line' }, go, again, h('div', { className: 'scrub' }, where, scrub)),
@@ -518,6 +500,11 @@ function writeNote(): void {
   } }, 'Save note')
   close = sheet(`My note, set ${book.sets[set]!.name}`, [h('p', { className: 'sub' }, 'Only on this phone. Nobody else sees it.'), text, save], () => undefined)
   text.focus()
+}
+
+function explain(): void {
+  stop()
+  sheet('How to read this', helpFor(book, book.sets[set]!.name, book.dots[me]![set]!.at, prefs.turned), () => undefined)
 }
 
 // ───────────────────────── Quiz
@@ -612,7 +599,8 @@ function quiz(): void {
   refresh = draw
   show(h('main', { className: 'quiz' },
     h('header', { className: 'top' }, progress, h('button', { className: 'tool', type: 'button', onclick: main }, 'Done')),
-    h('section', { className: 'now' }, h('div', { className: 'head' }, number, meta), words),
+    h('div', { className: 'head' }, number, meta),
+    words,
     h('section', { className: 'field' }, picture.el),
     foot))
   ask()
@@ -641,6 +629,9 @@ function open(): void {
   camera = null
   main()
 }
+// A newer file may no longer have that set. Then start at the top.
+set = Math.max(0, book.sets.findIndex((s) => s.id === kept))
+t = book.sets[set]!.counts
 window.addEventListener('hashchange', open)
 dress()
 open()

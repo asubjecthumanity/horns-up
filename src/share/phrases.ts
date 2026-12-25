@@ -1,5 +1,5 @@
 /** How a dot is put into words, on paper and on phones. Small on purpose: the phone dot book carries a copy. */
-import { formatSteps, type Coordinate } from '@core/coords'
+import { formatSteps, strideTenths, type Coordinate } from '@core/coords'
 import type { FieldSpec } from '@core/types'
 
 /** How much room there is for a coordinate. */
@@ -7,7 +7,7 @@ export type Wording = 'full' | 'medium' | 'short'
 
 export function sideWords(c: Coordinate, field: FieldSpec, wording: Wording): string {
   const floor = field.kind === 'floor'
-  const line = floor ? (c.line === '0' ? 'center line' : `${c.line}-step line`) : c.line
+  const line = c.line !== '0' ? (floor ? `${c.line}-step line` : c.line) : floor ? 'center line' : wording === 'short' ? 'goal' : 'goal line'
   const side = c.side ? (wording === 'full' ? `Side ${c.side}: ` : `S${c.side}: `) : ''
   if (c.xDir === 'on') return side ? `${side}on ${line}` : `On ${line}`
   const dir = wording === 'short' ? (c.xDir === 'inside' ? 'in' : 'out') : c.xDir
@@ -22,26 +22,23 @@ export function depthWords(c: Coordinate, wording: Wording): string {
   return `${formatSteps(c.ySteps)} ${dir} ${ref}`
 }
 
-/**
- * "8 to 5", "6.4 to 5". Past 32 to 5 a number says nothing useful. Rounded down like the rest of the app, so a step is
- * never described as easier than it is.
- */
-export function stepWords(stepsToFive: number, short = false): string {
-  if (!Number.isFinite(stepsToFive)) return 'Hold'
-  if (stepsToFive > 32) return 'Tiny'
-  return `${tenths(stepsToFive) / 10}${short ? ':5' : ' to 5'}`
+/** "8 to 5", "6.4:5". Past 32 to 5 a number says nothing useful. */
+export function strideLabel(stepsToFive: number, short = false): string {
+  // Never "Hold": on a sheet that word is the counts everyone stands after arriving.
+  if (!Number.isFinite(stepsToFive)) return short ? 'Still' : 'Stand still'
+  if (stepsToFive > 32) return short ? 'Tiny' : 'Tiny steps'
+  return `${strideTenths(stepsToFive) / 10}${short ? ':5' : ' to 5'}`
 }
 
-export const tenths = (stepsToFive: number): number => Math.floor(stepsToFive * 10 + 1e-6)
-
-const CORNERS: Record<number, string> = {
-  0: 'front', 45: 'the front corner on side 2', 90: 'side 2', 135: 'the back corner on side 2',
-  180: 'the back', 225: 'the back corner on side 1', 270: 'side 1', 315: 'the front corner on side 1',
-}
+/** Sixteen directions, front to back. Finer than that nobody can turn on a field, and degrees mean nothing out there. */
 export function faceWords(degrees: number): string {
-  const d = ((Math.round(degrees) % 360) + 360) % 360
-  if (CORNERS[d]) return `Face ${CORNERS[d]}`
-  return d < 180 ? `Face ${d}° from front toward side 2` : `Face ${360 - d}° from front toward side 1`
+  const n = Math.round((((degrees % 360) + 360) % 360) / 22.5) % 16
+  const side = n <= 8 ? 'side 2' : 'side 1'
+  const way = [
+    'front', `front, turned a little to ${side}`, `halfway between front and ${side}`, `${side}, turned a little to the front`, side,
+    `${side}, turned a little to the back`, `halfway between the back and ${side}`, `the back, turned a little to ${side}`, 'the back',
+  ]
+  return `Face ${way[n <= 8 ? n : 16 - n]}`
 }
 
 export function longDate(date: Date): string {

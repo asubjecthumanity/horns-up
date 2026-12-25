@@ -29,6 +29,8 @@ export interface ParsedPerson {
   section: string
   dots: ParsedDot[]
   where: string
+  /** Printed as an open spot, with nobody in it yet. */
+  vacant?: boolean
 }
 
 export interface UnreadRow { where: string; text: string; why: string }
@@ -37,6 +39,8 @@ export interface ParsedShow {
   title: string
   people: ParsedPerson[]
   unread: UnreadRow[]
+  /** What the reader took for granted, in whole sentences. A 'check' may mean something is wrong. */
+  remarks: { level: 'check' | 'note'; text: string }[]
 }
 
 /** The message is shown as it is. */

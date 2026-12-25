@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { problemsInto } from '@core/checks'
 import { coordinateOf, describeX, describeY } from '@core/coords'
+import { LOOSE } from '@core/create'
 import { formSpots } from '@core/forms'
 import { rotate, smoothPath } from '@core/geometry'
-import { compileShow } from '@core/motion'
+import { compileShow, isGentle } from '@core/motion'
 import { labelOf } from '@core/ops'
 import type { Show } from '@core/types'
 import { labelWords } from '@core/words'
@@ -23,7 +24,7 @@ export function dotStyles(show: Show): DotStyle[] {
   const by = new Map(show.sections.map((s) => [s.id, s]))
   const styles = show.performers.map((p): DotStyle => {
     const s = by.get(p.sectionId)
-    return { color: s?.color ?? '#555555', symbol: s?.symbol ?? 'circle', label: labelOf(show, p), name: p.name, vacant: !!p.vacant }
+    return { color: s?.color ?? LOOSE.person, symbol: s?.symbol ?? 'circle', label: labelOf(show, p), name: p.name, vacant: !!p.vacant }
   })
   styleCache.set(show.performers, { sections: show.sections, styles })
   return styles
@@ -337,7 +338,7 @@ function paintDraft(ctx: CanvasRenderingContext2D, s: Store, c: ChartController)
     }
     case 'follow': {
       const line = [...d.route, d.cursor]
-      tracePath(ctx, cam, smoothPath(line))
+      tracePath(ctx, cam, isGentle(line) ? smoothPath(line) : line)
       ctx.lineWidth = 2.5
       ctx.stroke()
       for (const p of d.route) drawHandle(ctx, cam.toScreen(p), t)
@@ -370,7 +371,7 @@ function paintDraft(ctx: CanvasRenderingContext2D, s: Store, c: ChartController)
       break
     }
     case 'ink':
-      drawInk(ctx, cam, [{ color: '#e2520f', width: 0.25, points: d.points }])
+      drawInk(ctx, cam, [{ color: LOOSE.pencil, width: 0.25, points: d.points }])
       break
   }
 }

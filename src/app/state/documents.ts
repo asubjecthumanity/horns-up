@@ -2,6 +2,7 @@
 import { APP_NAME, FILE_EXT } from '@core/brand'
 import { packShow, unpackShow } from '@core/package'
 import type { Media, Show } from '@core/types'
+import { fileSafe } from '@share/names'
 import { isDirty, useStore } from './store'
 
 const FILTER = [{ name: `${APP_NAME} show`, extensions: [FILE_EXT] }]
@@ -17,10 +18,27 @@ export function message(e: unknown): string {
   const text = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)
   return DISK.find(([code]) => code.test(text))?.[1] ?? text
 }
-const fileSafe = (s: string): string => s.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Untitled show'
+
+/**
+ * Fields hand over what was typed when the cursor leaves them. Saving and closing take it too, then put the cursor
+ * back, so nothing typed just before is lost.
+ */
+export function commitTyping(): void {
+  const el = document.activeElement
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return
+  const [from, to] = [el.selectionStart, el.selectionEnd]
+  el.blur()
+  if (!el.isConnected) return
+  el.focus({ preventScroll: true })
+  if (from !== null) el.setSelectionRange(from, to)
+}
+
+/** The show someone chose not to save. Its safety copy stays until the show is really gone: they may still cancel. */
+let declined: string | null = null
 
 /** Returns true when it is fine to let go of the current show. */
 export async function settleUnsaved(): Promise<boolean> {
+  commitTyping()
   const s = useStore.getState()
   if (s.screen !== 'editor' || !isDirty(s)) return true
   const pressed = await window.desk.ask({
@@ -31,28 +49,50 @@ export async function settleUnsaved(): Promise<boolean> {
   })
   if (pressed === 2) return false
   if (pressed === 0) return saveShow()
-  await window.desk.clearRecovery(s.recoveryId)
+  declined = s.recoveryId
   return true
 }
 
+const forgetDeclined = async (): Promise<void> => {
+  const id = declined
+  declined = null
+  if (id) await window.desk.clearRecovery(id)
+}
+
 export async function saveShow(asNew = false): Promise<boolean> {
+  commitTyping()
   const { show, media, path, recoveryId, toast, markSaved } = useStore.getState()
   if (!show) return false
   let target = asNew ? null : path
+  let replace = false
   if (!target) {
-    target = await window.desk.chooseSavePath({ title: 'Save show', defaultName: `${fileSafe(show.title)}.${FILE_EXT}`, filters: FILTER })
+    target = await window.desk.chooseSavePath({ title: 'Save show', defaultName: `${fileSafe(show.title) || 'Untitled show'}.${FILE_EXT}`, filters: FILTER })
     if (!target) return false
+    // The save box has already asked about a file that was there.
+    replace = true
   }
   try {
-    await window.desk.writeFile(target, packShow(show, usedMedia(show, media)))
+    const bytes = packShow(show, usedMedia(show, media))
+    if (!(await window.desk.saveShow(target, bytes, replace))) {
+      const pressed = await window.desk.ask({
+        message: `Someone else has changed “${target.split(/[\\/]/).at(-1)}”`,
+        detail: 'The file is not the one you opened or last saved. Another person, or another computer, may have saved their own work in it. If you replace it, their copy is kept under Versions, Earlier saves.',
+        buttons: ['Save a copy', 'Replace it', 'Cancel'],
+        cancelId: 2,
+      })
+      if (pressed === 0) return saveShow(true)
+      if (pressed === 2) return false
+      await window.desk.saveShow(target, bytes, true)
+    }
   } catch (e) {
     toast(`The show is not saved. ${message(e)} Try again, or save it somewhere else.`, 'bad', { label: 'Save as…', run: () => void saveShow(true) })
     return false
   }
   markSaved(target, show)
-  await window.desk.addRecent(target)
+  // The show is safe by now: trouble with the list of recent shows is no reason to say otherwise.
+  await window.desk.addRecent(target).catch((e: unknown) => console.error('Recent list', e))
   // Edits made while the file was being written still need their safety copy.
-  if (!isDirty(useStore.getState())) await window.desk.clearRecovery(recoveryId)
+  if (!isDirty(useStore.getState())) await window.desk.clearRecovery(recoveryId).catch((e: unknown) => console.error('Safety copy', e))
   return true
 }
 
@@ -74,7 +114,6 @@ export async function openShow(path?: string): Promise<void> {
   } catch (e) {
     if (path && /ENOENT/.test(String(e))) toast('That show is not where it was. It may have been moved, renamed or deleted.', 'bad', { label: 'Look for it…', run: () => void openShow() })
     else toast(message(e), 'bad')
-    if (path) await window.desk.forgetRecent(path)
   }
 }
 
@@ -170,10 +209,15 @@ export function startDocumentServices(): () => void {
   const stops = [
     useStore.subscribe((s, before) => {
       if (s.show !== before.show && s.show) schedule(3000)
+      if (declined && s.recoveryId !== declined) void forgetDeclined()
       if (s.show !== before.show || s.path !== before.path || s.savedShow !== before.savedShow) report()
     }),
     window.desk.onOpenPath((path) => void openShow(path)),
-    window.desk.onCloseRequest(async () => window.desk.answerClose(await settleUnsaved())),
+    window.desk.onCloseRequest(async () => {
+      const close = await settleUnsaved().catch(() => false)
+      if (close) await forgetDeclined().catch(() => undefined)
+      window.desk.answerClose(close)
+    }),
   ]
   return () => {
     window.clearTimeout(timer)

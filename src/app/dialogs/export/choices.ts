@@ -9,7 +9,7 @@ export type What = 'cards' | 'charts' | 'storyboard' | 'countsheet' | 'pictures'
 
 const DEFAULTS = {
   page: { what: 'cards' as What, paper: (/^(en-(US|CA|PH)|es-(MX|CO|CL|PR|US))$/.test(navigator.language) ? 'letter' : 'a4') as Paper },
-  cards: { size: 'quarter' as CardSize, order: 'stack' as 'stack' | 'across', bars: true, steps: 'next' as 'next' | 'here' | 'off', mids: false, notes: true, blankRows: 0, changedOnly: false },
+  cards: { size: 'quarter' as CardSize, order: 'stack' as 'stack' | 'across', bars: true, steps: 'here' as 'next' | 'here' | 'off', mids: false, notes: true, blankRows: 0, changedOnly: false },
   charts: { split: 'together' as 'together' | 'caption', view: 'director' as 'director' | 'performer', zoom: 'field' as 'field' | 'people', labels: 'label' as 'label' | 'name' | 'none', paths: false, ghostNext: false, notes: true, ink: false, plain: false },
   storyboard: { across: '3' as '2' | '3' | '4' | '5', view: 'director' as 'director' | 'performer', notes: true, ink: false, plain: false },
   countsheet: { times: true, moves: true, roomy: false },

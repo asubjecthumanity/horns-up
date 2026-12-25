@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { newShow, SECTION_LIBRARY } from '@core/create'
+import { FIELD_PRESETS } from '@core/field'
+import { calmName, firstLast } from '@core/names'
 import * as ops from '@core/ops'
-import { applyRoster, entriesOf, freeCode, guessSections, matchSection, moveSection, planRoster, readRoster, renumberSection, type RosterEntry } from '@core/roster'
+import { applyRoster, entriesOf, freeCode, guessSections, matchSection, moveSection, planRoster, readRoster, renumberSection, rosterSections, type RosterEntry } from '@core/roster'
+import { startShow } from '@core/starts'
 import type { Show } from '@core/types'
 
 const read = (text: string): RosterEntry[] => entriesOf(readRoster(text))
@@ -62,11 +65,33 @@ describe('section names', () => {
     ['1st Trumpet', 'T'], ['Tpt.', 'T'], ['Trumpet II', 'T'], ['Alto Saxophone', 'A'], ['Bari Sax', 'R'], ['Tenor Sax', 'X'], ['tenors', 'Q'], ['Quads', 'Q'],
     ['F Horn', 'M'], ['Euphonium', 'E'], ['Tubas', 'U'], ['Colorguard', 'G'], ['Percussion - Snare', 'S'], ['Bass Drums', 'D'], ['Flutes', 'F'], ['Bass Clarinet', 'C'], ['Drum Majors', 'DM'], ['Cymbals', 'Y'],
   ])('knows %s', (text, code) => {
-    expect(matchSection(text, [])).toEqual({ kind: 'new', code })
+    expect(matchSection(text, [])).toEqual({ to: { kind: 'new', code }, sure: true })
+  })
+  it.each([
+    ['T-bone', 'B'], ['Bb Clarinet', 'C'], ['B-flat clarinet', 'C'], ['Eb Clar.', 'C'], ['Horn in F', 'M'], ['C Flute', 'F'], ['BBb Tuba', 'U'],
+    ['Baritone TC', 'E'], ['Baritone T.C.', 'E'], ['Baritone (BC)', 'E'], ['Euphonium bass clef', 'E'], ['A. Sax', 'A'], ['B Sax', 'R'], ['Sax, Alto', 'A'], ['Saxophone (Tenor)', 'X'], ['altosax', 'A'],
+    ['Trumpet III', 'T'], ['3rd Trombones', 'B'], ['Trumpet (Section Leader)', 'T'], ['Bass 2', 'D'], ['Bass Drum 4', 'D'],
+    ['Perc-Snare', 'S'], ['Perc - Tenor', 'Q'], ['Drumline/Bass', 'D'], ['Low Brass - Trombone', 'B'], ['Woodwind: Bari', 'R'],
+    ['Color Guard - Rifle', 'G'], ['Flags', 'G'], ['Weapon Line', 'G'], ['Dance team', 'G'], ['Guard Captain', 'G'], ['Head Drum Major', 'DM'], ['D.M.', 'DM'],
+    ['Flutte', 'F'], ['Clarinett', 'C'], ['Trumpt', 'T'], ['Trumept', 'T'], ['Alto Saxaphone', 'A'], ['Color Gaurd', 'G'], ['Symbals', 'Y'], ['Melophone', 'M'], ['Euphonuim', 'E'], ['Souzaphone', 'U'],
+  ])('reads %s', (text, code) => {
+    expect(matchSection(text, [])).toEqual({ to: { kind: 'new', code }, sure: true })
+  })
+  it.each([['Percussion', 'S'], ['Sax', 'A'], ['Tenor', 'X'], ['Low brass', 'E'], ['Tuba/Bass guitar', 'U']])('guesses %s, and says it is a guess', (text, code) => {
+    expect(matchSection(text, [])).toEqual({ to: { kind: 'new', code }, sure: false })
+  })
+  it.each(['Marimba', 'Cello', 'Oboe', 'Basson', 'Bass Guitar', 'English Horn', 'Percussion - Marimba', 'Pit', 'Manager', 'n/a'])('does not pass %s off as something else', (text) => {
+    expect(matchSection(text, [])).toBeNull()
+  })
+  it('puts someone with two instruments where others already are', () => {
+    const people = (...sections: string[]): RosterEntry[] => sections.map((section) => ({ name: 'Ava', section, spot: '' }))
+    expect(guessSections(people('Flute', 'Picc/Flute'), []).map['Picc/Flute']).toBe('new:F')
+    expect(guessSections(people('Flute', 'Picc/Flute', 'Piccolo'), []).map['Picc/Flute']).toBe('new:P')
+    expect(guessSections(people('Flute', 'Picc/Flute'), []).check).toEqual(['Picc/Flute'])
   })
   it('prefers sections already in the show', () => {
     const show = ops.updateSection(band(), 'T', { name: 'Trumpets' })
-    expect(matchSection('trumpet 3', show.sections)).toEqual({ kind: 'have', sectionId: 'T' })
+    expect(matchSection('trumpet 3', show.sections)).toEqual({ to: { kind: 'have', sectionId: 'T' }, sure: true })
     expect(matchSection('Marimba', show.sections)).toBeNull()
   })
 })
@@ -76,7 +101,7 @@ describe('putting names on spots', () => {
   it('fills blanks in number order and says what is left', () => {
     const show = band()
     const entries = read(list)
-    const map = guessSections(entries, show.sections)
+    const map = { ...guessSections(entries, show.sections).map, Bassoon: '' }
     const plan = planRoster(show, entries, map, { replace: false })
     expect(plan.seat.map((s) => `${s.label} ${s.name}`)).toEqual(['T1 Ava Lopez', 'T2 Sam Reed', 'C1 Kim Tran', 'S1 Lee Park', 'S2 Jo Hill'])
     expect(plan.extra).toEqual([{ section: 'S', names: ['Max Day'] }])
@@ -90,18 +115,18 @@ describe('putting names on spots', () => {
   it('changes nothing the second time', () => {
     const show = band()
     const entries = read(list)
-    const map = guessSections(entries, show.sections)
+    const { map } = guessSections(entries, show.sections)
     const opts = { replace: false }
     const once = applyRoster(show, planRoster(show, entries, map, opts), { ...opts, addExtra: true })
-    const again = planRoster(once, entries, map, opts)
-    expect([again.seat, again.extra, again.same]).toEqual([[], [], 6])
+    const again = planRoster(once, entries, guessSections(entries, once.sections).map, opts)
+    expect([again.seat, again.extra, again.same]).toEqual([[], [], 7])
   })
   it('can start over, clearing names that are not on the new list', () => {
     let show = band()
     show = ops.updatePerformer(show, show.performers[0]!.id, { name: 'Old Name' })
     show = ops.updatePerformer(show, show.performers[3]!.id, { name: 'Gone Too' })
     const entries = read('Ava Lopez,Trumpet\nSam Reed,Trumpet')
-    const plan = planRoster(show, entries, guessSections(entries, show.sections), { replace: true })
+    const plan = planRoster(show, entries, guessSections(entries, show.sections).map, { replace: true })
     expect(plan.seat[0]).toMatchObject({ name: 'Ava Lopez', was: 'Old Name' })
     const next = applyRoster(show, plan, { replace: true, addExtra: false })
     expect([nameAt(next, 'T1'), nameAt(next, 'T2'), nameAt(next, 'T4')]).toEqual(['Ava Lopez', 'Sam Reed', undefined])
@@ -117,11 +142,79 @@ describe('putting names on spots', () => {
   it('adds sections the show does not have', () => {
     const show = band()
     const entries = read('Ava Lopez,Flute\nSam Reed,Flute')
-    const map = guessSections(entries, show.sections)
+    const { map } = guessSections(entries, show.sections)
     expect(map).toEqual({ Flute: 'new:F' })
     const next = applyRoster(show, planRoster(show, entries, map, { replace: false }), { replace: false, addExtra: true })
     expect(next.sections.at(-1)!.name).toBe('Flute')
     expect(nameAt(next, 'F2')).toBe('Sam Reed')
+  })
+})
+
+describe('names', () => {
+  it('turns the odd "Last, First" around and calms capitals, keeping what was typed', () => {
+    const entries = read('Name\tInstrument\nEmma Jackson\tFlute\nYoung, Noah\tFlute\nKIM, ABIGAIL\tAlto Sax\nJT Lee\tTuba\nSmith, John, Jr.\tTuba')
+    expect(entries.map((e) => e.name)).toEqual(['Emma Jackson', 'Noah Young', 'Abigail Kim', 'JT Lee', 'John Smith Jr.'])
+    expect(entries.map((e) => e.typed)).toEqual([undefined, 'Young, Noah', 'KIM, ABIGAIL', undefined, 'Smith, John, Jr.'])
+  })
+  it('keeps the section of a "Last, First" in a list split at commas', () => {
+    expect(read('Emma Jackson,Flute,11\nYoung, Noah,Flute,10\nAva Torres,Clarinet,9')).toEqual([
+      { name: 'Emma Jackson', section: 'Flute', spot: '' }, { name: 'Noah Young', section: 'Flute', spot: '', typed: 'Young, Noah' }, { name: 'Ava Torres', section: 'Clarinet', spot: '' },
+    ])
+  })
+  it('does not turn a whole last, first column into a list of changes', () => {
+    expect(read('"Lopez, Ava",Flute\n"REED, SAM",Flute\n"Tran, Kim",Flute').map((e) => e.typed)).toEqual([undefined, 'REED, SAM', undefined])
+  })
+  it.each([
+    ['MCDONALD, RYAN', 'Ryan McDonald'], ["O'BRIEN, SEAN", "Sean O'Brien"], ['NIA O’NEAL', 'Nia O’Neal'], ['DE LA CRUZ, JOSE', 'Jose de la Cruz'], ['SMITH-JONES, MARY-KATE', 'Mary-Kate Smith-Jones'],
+    ["DE'ANDRE HUNTER", "De'Andre Hunter"], ['JT KIM', 'JT Kim'], ['J.T. SMITH', 'J.T. Smith'], ['JO LI', 'Jo Li'], ['JOHN SMITH III', 'John Smith III'], ['ANH VAN NGUYEN', 'Anh Van Nguyen'], ['VI TRAN', 'Vi Tran'],
+    ['ZOË ÅKESSON', 'Zoë Åkesson'], ['Mary Ann SMITH', 'Mary Ann Smith'], ['emma jackson', 'Emma Jackson'], ['WILLIAM (WILL) DAY', 'William (Will) Day'], ['ABIGAIL MACDONALD', 'Abigail MacDonald'], ['MACY MACK', 'Macy Mack'],
+    ['DeShawn McKay', 'DeShawn McKay'], ['Maria de la Cruz', 'Maria de la Cruz'], ['bell hooks', 'Bell Hooks'],
+  ])('prints %s as %s', (typed, name) => {
+    expect(calmName(firstLast(typed))).toBe(name)
+  })
+  it('leaves a comma alone when no first name follows it', () => {
+    expect(entriesOf({ header: null, rows: [['Ava Lopez, Captain'], ['Sam Reed, Trumpet'], ['Kim Tran']], roles: ['name'] }).map((e) => e.name)).toEqual(['Ava Lopez, Captain', 'Sam Reed, Trumpet', 'Kim Tran'])
+  })
+})
+
+describe('nobody is dropped', () => {
+  const list = 'Name\tInstrument\nAva Lopez\tFlute\nSam Reed\tPicc/Flute\nKim Tran\tMarimba\nLee Park\tmarimba player\nJo Hill\t\nMax Day\tManager\nPat Roe\tMellophone'
+  it('starts a section for what it does not know, and asks about it', () => {
+    const entries = read(list)
+    const { map, check } = guessSections(entries, [])
+    expect(map).toEqual({ Flute: 'new:F', 'Picc/Flute': 'new:F', Marimba: 'own:Marimba', 'marimba player': 'own:marimba player', '': 'own:No section yet', Manager: 'own:Manager', Mellophone: 'new:M' })
+    expect(check).toEqual(['Picc/Flute', 'Marimba', 'marimba player', '', 'Manager'])
+    const sections = rosterSections(entries, { ...map, 'marimba player': 'own:Marimba' })
+    expect(sections.map((s) => [s.section.name, s.section.code, s.names])).toEqual([
+      ['Flute', 'F', ['Ava Lopez', 'Sam Reed']], ['Mellophone', 'M', ['Pat Roe']], ['Marimba', 'MA', ['Kim Tran', 'Lee Park']], ['No section yet', 'N', ['Jo Hill']], ['Manager', 'MAN', ['Max Day']],
+    ])
+    expect(sections.reduce((n, s) => n + s.count, 0)).toBe(entries.length)
+    const show = startShow({ title: '', ensemble: '', field: FIELD_PRESETS.highSchool, bpm: 144, sections, picture: 'arcs', sets: 2, countsPerSet: 16 })
+    expect(show.performers.map((p) => p.name).sort()).toEqual(entries.map((e) => e.name).sort())
+    expect(new Set(show.performers.map((p) => ops.labelOf(show, p))).size).toBe(7)
+  })
+  it('leaves people out only when told to', () => {
+    const entries = read(list)
+    const { map } = guessSections(entries, [])
+    expect(rosterSections(entries, { ...map, Manager: '' }).reduce((n, s) => n + s.count, 0)).toBe(6)
+  })
+  it('adds them to a show that is already written, and finds the section again next time', () => {
+    const show = band()
+    const entries = read('Name,Instrument\nAva Lopez,Trumpet\nKim Tran,Marimba\nSam Reed,Marimba\nJo Hill,')
+    const { map } = guessSections(entries, show.sections)
+    const next = applyRoster(show, planRoster(show, entries, map, { replace: false }), { replace: false, addExtra: true })
+    expect(next.sections.slice(-2).map((s) => s.name)).toEqual(['Marimba', 'No section yet'])
+    expect([nameAt(next, 'MA2'), nameAt(next, 'N1')]).toEqual(['Sam Reed', 'Jo Hill'])
+    const again = guessSections(entries, next.sections)
+    expect(again.check).toEqual([])
+    expect(planRoster(next, entries, again.map, { replace: false }).same).toBe(4)
+  })
+  it('asks nothing about people who have a spot', () => {
+    expect(guessSections(read('Spot,Name\nT3,Ava Lopez\nC2,Sam Reed'), band().sections).check).toEqual([])
+  })
+  it('reads headings for parts of the band, but not a student called Bell', () => {
+    expect(read('Woodwinds\nAva Lopez\n\nMallets\nSam Reed\nBell').map((e) => [e.name, e.section])).toEqual([['Ava Lopez', 'Woodwinds'], ['Sam Reed', 'Mallets'], ['Bell', 'Mallets']])
+    expect(read('Trumpets\nAva Horne\nSam Clarin').map((e) => e.section)).toEqual(['Trumpets', 'Trumpets'])
   })
 })
 
@@ -164,7 +257,7 @@ describe('headings nobody has heard of', () => {
   it('still start a new group when the other blocks have headings', () => {
     const entries = read('Trumpets\nAva Lopez\nSam Reed\n\nTuba\nBen Okafor\n\nTriangle players\nMax Power')
     expect(entries.map((e) => [e.name, e.section])).toEqual([['Ava Lopez', 'Trumpets'], ['Sam Reed', 'Trumpets'], ['Ben Okafor', 'Tuba'], ['Max Power', 'Triangle players']])
-    expect(guessSections(entries, [])['Triangle players']).toBe('')
+    expect(guessSections(entries, []).map['Triangle players']).toBe('own:Triangle players')
   })
   it('do not swallow a name after a stray blank line', () => {
     expect(read('Trumpets\nAva Lopez\n\nSam Reed\nKim Tran').map((e) => e.name)).toEqual(['Ava Lopez', 'Sam Reed', 'Kim Tran'])

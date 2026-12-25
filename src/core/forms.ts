@@ -90,7 +90,8 @@ export function formOutline(form: Form): Pt[] {
       const turns = form.turns ?? 2
       const r = dist(p[0]!, p[1]!)
       const a0 = Math.atan2(p[1]!.y - p[0]!.y, p[1]!.x - p[0]!.x)
-      const rMin = Math.min(r * 0.15, 3)
+      // A share of the whole, so a spiral made larger keeps its people on the line.
+      const rMin = r * 0.15
       return samples(Math.ceil(64 * turns), (u) => {
         const rad = rMin + (r - rMin) * u
         const a = a0 + (1 - u) * turns * Math.PI * 2

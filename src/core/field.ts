@@ -1,4 +1,4 @@
-import type { FieldPresetId, FieldSpec } from './types'
+import type { FieldPresetId, FieldSpec, Pt } from './types'
 
 /** Converts feet to 8-to-5 steps (22.5 in). */
 const ft = (feet: number): number => (feet * 12) / 22.5
@@ -71,4 +71,16 @@ export function yardLines(field: FieldSpec): { x: number; yard: number }[] {
     out.push({ x: i * 8, yard: middle - Math.abs(i) * 5 })
   }
   return out
+}
+
+/**
+ * The nearest spot people can find by counting: whole steps of the grid, or a hash or side line, which on college,
+ * pro and Canadian fields falls between two steps.
+ */
+export function snapTo(p: Pt, grid: number, field: FieldSpec): Pt {
+  if (grid <= 0) return p
+  const x = Math.round(p.x / grid) * grid
+  let y = Math.round(p.y / grid) * grid
+  for (const line of [0, field.depth, ...field.hashes.map((h) => h.y)]) if (Math.abs(line - p.y) < Math.abs(y - p.y) - 1e-9) y = line
+  return { x, y }
 }

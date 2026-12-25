@@ -1,7 +1,8 @@
 /** Dot cards: one performer, every set, cut from a sheet and carried onto the field. */
+import { references } from '@core/coords'
 import type { PerformerId } from '@core/types'
 import { CAP, fitText, INK, landscape, measure, PAPER, Pen, RULE, SHADE, SOFT, wrap, type Face, type Page, type Paper, type Sheets } from './page'
-import { depthWords, sideWords, stepWords, type Changes, type Dot, type Person, type Sheet, type Wording } from './words'
+import { depthWords, sideWords, strideLabel, type Changes, type Dot, type Person, type Sheet, type Wording } from './words'
 
 export type CardSize = 'quarter' | 'half' | 'full'
 
@@ -17,7 +18,10 @@ export interface CardOptions {
   /** Which walk the step size on a line describes. */
   steps: 'next' | 'here' | 'off'
   mids: boolean
+  /** What the writer wrote on a set, and how the walk goes. */
   notes: boolean
+  /** What the writer wrote about the person, such as an injury. Theirs to keep off paper others can read. */
+  privateNotes: boolean
   blankRows: number
   /** Printed in the corner: a version name, a date, or both. */
   stamp: string
@@ -63,7 +67,7 @@ function cell(key: ColumnKey, dot: Dot, next: Dot | undefined, sheet: Sheet, wor
       const walk = steps === 'next' ? next : dot
       if (!walk) return 'End'
       if (steps === 'here' && set.index === 0) return ''
-      return stepWords(walk.step, wording === 'short')
+      return strideLabel(walk.step, wording === 'short')
     }
   }
 }
@@ -116,6 +120,39 @@ function fitTable(sheet: Sheet, opts: CardOptions, width: number, geo: Geometry)
   return best!
 }
 
+/** What the short words on this job's cards stand for. Only the ones somebody's card uses, because every line costs a set. */
+function keyTo(sheet: Sheet, opts: CardOptions, wording: Wording): string {
+  const { field } = sheet.show
+  const floor = field.kind === 'floor'
+  const used = new Set<string>()
+  let tiny = false
+  let brief = wording !== 'full'
+  for (const id of opts.people) {
+    const dots = sheet.dots(id)
+    for (const i of opts.sets) {
+      const { spot, mid, how, step } = dots[i]!
+      used.add(spot.refShort)
+      if (opts.mids && mid) used.add(mid.spot.refShort)
+      if (step > 32 && Number.isFinite(step)) tiny = true
+      if (!opts.notes) continue
+      for (const line of how)
+        for (const r of references(field)) if (line.endsWith(` ${r.short.split(' ')[0]!}`)) {
+          used.add(r.short)
+          brief = true
+        }
+    }
+  }
+  const middle = floor ? 'the center' : `the ${Math.round((field.width / 16) * 5)}`
+  return [
+    `${wording !== 'full' ? 'S1, S2' : brief ? 'Side 1 or S1, side 2 or S2' : 'Side 1, side 2'}: left and right of ${middle}, seen from the stands.`,
+    wording === 'short' && `in: toward ${middle}. out: away from it.`,
+    ...(brief ? references(field).filter((r) => used.has(r.short)).map((r) => `${r.short.split(' ')[0]}: ${r.name}.`) : []),
+    wording === 'short' && opts.steps !== 'off' && '8:5 is 8 steps to 5 yards.',
+    wording === 'short' && opts.steps !== 'off' && tiny && 'Tiny: steps under 6 inches.',
+    opts.mids && 'Gray lines: where to be halfway.',
+  ].filter(Boolean).join(' ')
+}
+
 // ───────────────────────── Rows
 
 interface Row { dot: Dot; next: Dot | undefined; lines: string[]; changed: boolean; continued: boolean; height: number; shaded: boolean }
@@ -136,22 +173,31 @@ export function makeCards(sheet: Sheet, options: CardOptions): Sheets & { cards:
   const textX = table.columns[1]?.x ?? 0
   const headH = geo.label * 1.16
   const tableHeadH = size * (opts.steps === 'off' ? 1.35 : 2.1)
-  const footH = size * 1.2
+  const tiny = Math.max(6.4, size * 0.76)
+  // The corner is kept for "Card 1 of 2".
+  const foot = [...(opts.changes ? [`Bar at the edge: changed since ${opts.changes.since.name}.`] : []), ...(table.columns.length ? [keyTo(sheet, opts, table.wording)] : [])].flatMap((t) => wrap(t, inner - 52, tiny))
+  const footH = foot.length * tiny * 1.25 + size * 0.4
   const lead = (person: Person): string[] => {
     const out: string[] = []
-    if (person.notes && opts.notes) out.push(...wrap(person.notes, inner, size * SUB, 'bold'))
+    if (person.notes && opts.privateNotes) out.push(...wrap(person.notes, inner, size * SUB, 'bold'))
     if (opts.changes?.removed.length) out.push(...wrap(`Cut since ${opts.changes.since.name}: ${opts.changes.removed.map((n) => `set ${n}`).join(', ')}.`, inner, size * SUB, 'bold'))
     return out
   }
   const room = (first: boolean, leadLines: number): number =>
     geo.slot.height - geo.margin * 2 - headH - tableHeadH - footH - (first && leadLines ? leadLines * lineH + size * 0.5 : 0)
 
+  const showsMid = (dot: Dot): boolean => opts.mids && !!dot.mid && !(opts.notes && dot.mid.told)
+
   const cards: Card[] = []
   for (const id of people) {
     const person = byId.get(id)
     if (!person) continue
     const dots = sheet.dots(id)
-    const changed = opts.changes?.sets.get(id)
+    // A card with the walk out of each set shows a changed step one line above the set it leads to.
+    const isChanged = (i: number): boolean => {
+      const [here, next] = [dots[i]!.set.id, dots[i + 1]?.set.id]
+      return !!opts.changes?.sets.get(id)?.has(here) || (opts.steps === 'next' && !!next && !!opts.changes?.steps.get(id)?.has(next))
+    }
     const top = lead(person)
     const mine: Card[] = [{ person, rows: [], number: 1, of: 1, blanks: 0, lead: top }]
     let left = room(true, top.length)
@@ -162,13 +208,13 @@ export function makeCards(sheet: Sheet, options: CardOptions): Sheets & { cards:
     let shaded = false
     for (const i of opts.sets) {
       const dot = dots[i]
-      if (!dot || (opts.changedOnly && changed && !changed.has(dot.set.id)) || (opts.changedOnly && !changed)) continue
+      if (!dot || (opts.changedOnly && !isChanged(i))) continue
       const words = [dot.facing, ...dot.how].filter(Boolean).join('. ')
       let lines = opts.notes ? [...(words ? wrap(`${words}.`, inner - textX, size * SUB) : []), ...dot.notes.flatMap((t) => wrap(t, inner - textX, size * SUB))] : []
-      const mid = opts.mids && dot.mid ? lineH : 0
+      const mid = showsMid(dot) ? lineH : 0
       let continued = false
       const make = (take: string[]): Row => ({
-        dot, next: dots[i + 1], lines: take, changed: !!changed?.has(dot.set.id), continued, shaded,
+        dot, next: dots[i + 1], lines: take, changed: isChanged(i), continued, shaded,
         height: (continued ? 0 : mid) + rowH + take.length * lineH + (take.length ? size * 0.12 : 0),
       })
       let row = make(lines)
@@ -255,7 +301,7 @@ export function makeCards(sheet: Sheet, options: CardOptions): Sheets & { cards:
       const { dot } = row
       if (row.shaded) pen.rect(x0, y, inner, row.height, { fill: SHADE })
       if (row.changed) pen.rect(x0 - 5.5, y + 0.8, 3.2, row.height - 1.6, { fill: INK })
-      if (opts.mids && dot.mid && !row.continued) {
+      if (dot.mid && showsMid(dot) && !row.continued) {
         const line = y + lineH * 0.82
         const spot = dot.mid.spot
         for (const c of table.columns) {
@@ -282,11 +328,9 @@ export function makeCards(sheet: Sheet, options: CardOptions): Sheets & { cards:
       pen.line(x0, y, edge, y, 0.6, RULE)
     }
 
-    const foot = y0 + geo.slot.height - geo.margin * 2
-    const tiny = Math.max(6.4, size * 0.76)
-    if (card.of > 1) pen.text(`Card ${card.number} of ${card.of}`, edge, foot, tiny, { face: 'bold', align: 'right' })
-    const legend = opts.changes ? `Bar at the edge: changed since ${opts.changes.since.name}` : table.wording === 'short' ? 'in: toward the 50.  out: toward the end zone.  FH, BH: hashes.' : ''
-    pen.text(fitText(legend, inner - 60, tiny, 'text'), x0, foot, tiny, { color: SOFT })
+    const bottom = y0 + geo.slot.height - geo.margin * 2
+    if (card.of > 1) pen.text(`Card ${card.number} of ${card.of}`, edge, bottom, tiny, { face: 'bold', align: 'right' })
+    foot.forEach((line, i) => pen.text(line, x0, bottom - (foot.length - 1 - i) * tiny * 1.25, tiny, { color: SOFT }))
   }
 
   return { title: `${sheet.show.title}: dot cards`, count, page, cards: cards.length, perSheet: per }

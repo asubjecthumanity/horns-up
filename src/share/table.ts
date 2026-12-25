@@ -1,6 +1,6 @@
 /** Every dot as a spreadsheet: one line per performer per set. */
 import type { PerformerId } from '@core/types'
-import { depthWords, faceWords, sideWords, stepWords, type Sheet } from './words'
+import { depthWords, faceWords, sideWords, strideLabel, type Sheet } from './words'
 
 export interface TableOptions { people: PerformerId[]; sets: number[] }
 
@@ -19,7 +19,7 @@ function csvCell(v: Cell): string {
 
 const COLUMNS = [
   'Set', 'Label', 'Name', 'Section', 'Counts', 'Hold', 'First count', 'Last count', 'First bar', 'Last bar',
-  'Side to side', 'Front to back', 'Steps from the 50', 'Steps from the front', 'Facing', 'Step size to get here', 'Note',
+  'Side to side', 'Front to back', 'Steps from the 50', 'Steps from the front', 'Facing', 'Degrees from front', 'Step size to get here', 'Note',
 ]
 
 const round = (v: number): number => Math.round(v * 1000) / 1000
@@ -41,7 +41,7 @@ export function makeCsv(sheet: Sheet, opts: TableOptions): string {
       const row: Cell[] = [
         d.set.name, p.label, p.name, p.sectionName, d.set.counts, d.set.hold, moves ? d.set.start + 1 : null, moves ? d.set.end : null, d.set.firstBar, d.set.lastBar,
         sideWords(d.spot, show.field, 'full'), depthWords(d.spot, 'full'), round(at.x), round(at.y),
-        faceWords(show.sets[i]!.facings[id] ?? 0).replace(/^Face (the )?/, ''), i ? stepWords(d.step) : null, [...d.how, ...d.notes].join('. ') || null,
+        faceWords(show.sets[i]!.facings[id] ?? 0).replace(/^Face (the )?/, ''), round(show.sets[i]!.facings[id] ?? 0), i ? strideLabel(d.step) : null, [...d.how, ...d.notes].join('. ') || null,
       ]
       lines.push(row.map(csvCell).join(','))
     }

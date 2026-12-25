@@ -5,7 +5,7 @@
 import { degrees, PDFDocument, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib'
 import { coordinateOf, type Coordinate } from '@core/coords'
 import { FIELD_PRESETS } from '@core/field'
-import { placeText, type TextItem } from '@core/import/sheets'
+import { placeText, type TextItem } from '@core/import/lines'
 import type { FieldSpec, Pt } from '@core/types'
 
 export interface TruthPerson { symbol: string; number: number; name: string; spots: Pt[] }

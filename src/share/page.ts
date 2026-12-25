@@ -33,7 +33,6 @@ export const SHADE = '#edf1ee'
 const indexOf = new Map(metrics.codes.map((c, i) => [c, i]))
 export const CAP = metrics.capHeight / 1000
 
-export const hasGlyph = (code: number): boolean => indexOf.has(code)
 export const canSet = (s: string): boolean => [...s].every((ch) => indexOf.has(ch.codePointAt(0)!))
 export const glyphOf = (code: number): number => metrics.glyphs[indexOf.get(code) ?? -1] ?? 0
 
@@ -85,6 +84,20 @@ export function wrap(s: string, width: number, size: number, face: Face = 'text'
     if (line) out.push(line)
   }
   return out
+}
+
+export interface NoteLine { lead: string; text: string }
+
+/** "Trumpet: horns up on 5" over as many lines as it takes, the first one led by who it is for. */
+export function noteLines(who: string, note: string, width: number, size: number): NoteLine[] {
+  const words = note.trim().split(/\s+/).join(' ')
+  const lead = `${who}: `
+  const left = width - measure(lead, size, 'bold')
+  const plain = (text: string): NoteLine[] => wrap(text, width, size).map((t) => ({ lead: '', text: t }))
+  // A long section name in a narrow column gets its own lines, or the first words would break apart beside it.
+  if (left < width * 0.35) return [...wrap(`${who}:`, width, size, 'bold').map((l) => ({ lead: l, text: '' })), ...plain(words)]
+  const first = wrap(words, left, size)[0]!
+  return [{ lead, text: first }, ...plain(words.slice(first.length))]
 }
 
 // ───────────────────────── Drawing
@@ -144,22 +157,3 @@ export const PAPER: Record<Paper, { width: number; height: number; name: string 
   a4: { width: 595.28, height: 841.89, name: 'A4' },
 }
 export const landscape = (paper: Paper): { width: number; height: number } => ({ width: PAPER[paper].height, height: PAPER[paper].width })
-
-/** Lines up a stack of pages from several sources into one document. */
-export function joinSheets(title: string, parts: Sheets[]): Sheets {
-  const starts: number[] = []
-  let count = 0
-  for (const p of parts) {
-    starts.push(count)
-    count += p.count
-  }
-  return {
-    title,
-    count,
-    page: (i) => {
-      let k = parts.length - 1
-      while (starts[k]! > i) k--
-      return parts[k]!.page(i - starts[k]!)
-    },
-  }
-}

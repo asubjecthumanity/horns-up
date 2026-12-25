@@ -10,8 +10,7 @@ import { makeCharts, makeStoryboard } from '@share/charts'
 import { makeCountSheet } from '@share/countsheet'
 import type { Sheets } from '@share/page'
 import { rasterText } from '@share/paint'
-import { longDate } from '@share/phrases'
-import { stampOf } from '@share/versions'
+import { dated, stampOf } from '@share/versions'
 import { changedSince, makeSheet } from '@share/words'
 import { useChoices, type What } from './choices'
 import { Choice, peopleOf, setsIn, SetsPicker, Toggle, WhoPicker, type Job, type Range, type Who } from './parts'
@@ -19,7 +18,14 @@ import { Choice, peopleOf, setsIn, SetsPicker, Toggle, WhoPicker, type Job, type
 export type PaperKind = Extract<What, 'cards' | 'charts' | 'storyboard' | 'countsheet'>
 
 export interface PaperPlan { sheets: Sheets; facts: string; empty: string; action: string; job: Job }
-export interface PaperState { who: Who; range: Range; since: string; version: string | null }
+export interface PaperState {
+  who: Who
+  range: Range
+  since: string
+  version: string | null
+  /** Asked for each time and never remembered, so nobody's injury prints because of a switch thrown last month. */
+  privateNotes: boolean
+}
 
 const VIEWS = [
   { value: 'director' as const, label: 'From the stands', hint: 'Audience at the bottom of the page' },
@@ -30,7 +36,7 @@ export function usePaperPlan(kind: PaperKind | null, show: Show, state: PaperSta
   const rounding = useSettings((s) => s.rounding)
   const selection = useStore((s) => s.selection)
   const { page, cards, charts, storyboard, countsheet } = useChoices()
-  const { who, range, since, version } = state
+  const { who, range, since, version, privateNotes } = state
   const sheet = useMemo(() => makeSheet(show, rounding), [show, rounding])
   return useMemo(() => {
     if (!kind) return null
@@ -54,7 +60,7 @@ export function usePaperPlan(kind: PaperKind | null, show: Show, state: PaperSta
     if (kind === 'cards') {
       const revision = show.revisions.find((r) => r.id === since)
       const changes = revision && changedSince(sheet, revision)
-      const sheets = makeCards(sheet, { ...cards, paper, people, sets, stamp, changes, changedOnly: !!changes && cards.changedOnly })
+      const sheets = makeCards(sheet, { ...cards, paper, people, sets, stamp, changes, privateNotes, changedOnly: !!changes && cards.changedOnly })
       const who = new Set(changes ? people.filter((id) => changes.people.has(id)) : people).size
       return {
         sheets,
@@ -74,12 +80,13 @@ export function usePaperPlan(kind: PaperKind | null, show: Show, state: PaperSta
     }
     const sheets = makeCountSheet(sheet, { ...countsheet, paper, sets, stamp })
     return { sheets, facts: pages(sheets), empty: nobody, action: 'Save count sheet', job: pdf('count sheet', sheets) }
-  }, [kind, show, sheet, who, range, since, version, selection, page, cards, charts, storyboard, countsheet])
+  }, [kind, show, sheet, who, range, since, version, privateNotes, selection, page, cards, charts, storyboard, countsheet])
 }
 
 export function PaperOptions({ kind, show, state, onState }: { kind: PaperKind; show: Show; state: PaperState; onState: (patch: Partial<PaperState>) => void }): ReactNode {
   const { page, cards, charts, storyboard, countsheet, choose } = useChoices()
   const anyNotes = show.sets.some((s) => s.notes.length)
+  const about = show.performers.filter((p) => p.notes?.trim()).length
   const anyInk = show.sets.some((s) => s.ink?.length)
   const paper = <Choice label="Paper" value={page.paper} options={[{ value: 'letter', label: 'Letter' }, { value: 'a4', label: 'A4' }]} onChange={(v) => choose('page', { paper: v })} />
   const who = <WhoPicker show={show} who={state.who} onChange={(v) => onState({ who: v })} />
@@ -90,7 +97,7 @@ export function PaperOptions({ kind, show, state, onState }: { kind: PaperKind; 
       <>
         {show.revisions.length > 0 && (
           <Field label="Print">
-            <Select value={state.since || 'all'} onChange={(v) => onState({ since: v === 'all' ? '' : v })} options={[{ value: 'all', label: 'Every card' }, ...[...show.revisions].reverse().map((r) => ({ value: r.id, label: `Changed since ${r.name}, ${longDate(new Date(r.date))}` }))]} />
+            <Select value={state.since || 'all'} onChange={(v) => onState({ since: v === 'all' ? '' : v })} options={[{ value: 'all', label: 'Every card' }, ...[...show.revisions].reverse().map((r) => ({ value: r.id, label: `Changed since ${dated(r.name, new Date(r.date))}` }))]} />
           </Field>
         )}
         {state.since && <Toggle label="Leave out sets that did not change" on={cards.changedOnly} onChange={(v) => choose('cards', { changedOnly: v })} />}
@@ -104,10 +111,11 @@ export function PaperOptions({ kind, show, state, onState }: { kind: PaperKind; 
           </>
         )}
         {paper}
-        <Choice label="Step size" value={cards.steps} onChange={(v) => choose('cards', { steps: v })} options={[{ value: 'next', label: 'To the next dot', hint: 'Beside each dot, the walk that leaves it' }, { value: 'here', label: 'Into this dot', hint: 'Beside each dot, the walk that gets there' }, { value: 'off', label: 'Off' }]} />
+        <Choice label="Step size" value={cards.steps} onChange={(v) => choose('cards', { steps: v })} options={[{ value: 'here', label: 'Into this dot', hint: 'Beside each dot, the walk that gets there. Phones show it this way too' }, { value: 'next', label: 'To the next dot', hint: 'Beside each dot, the walk that leaves it' }, { value: 'off', label: 'Off' }]} />
         <Toggle label="Bar numbers" on={cards.bars} onChange={(v) => choose('cards', { bars: v })} />
         <Toggle label="Halfway points" help="Where they are at the middle count" on={cards.mids} onChange={(v) => choose('cards', { mids: v })} />
-        <Toggle label="Notes and facings" on={cards.notes} onChange={(v) => choose('cards', { notes: v })} />
+        <Toggle label="Notes and facings" help="What you wrote for the set, and how to get there" on={cards.notes} onChange={(v) => choose('cards', { notes: v })} />
+        {about > 0 && <Toggle label="Private notes about people" help={`${about === 1 ? '1 person has' : `${about} people have`} one in the People tab, such as an injury. Whoever sees the card can read it.`} on={state.privateNotes} onChange={(v) => onState({ privateNotes: v })} />}
         <Field row label="Blank lines to write on"><span className="ex-small"><NumberInput label="Blank lines to write on" value={cards.blankRows} min={0} max={30} decimals={0} onChange={(v) => choose('cards', { blankRows: v })} /></span></Field>
       </>
     )
@@ -144,7 +152,7 @@ export function PaperOptions({ kind, show, state, onState }: { kind: PaperKind; 
     <>
       {sets}
       {paper}
-      <Toggle label="Times" help="When each set lands, from the start" on={countsheet.times} onChange={(v) => choose('countsheet', { times: v })} />
+      <Toggle label="Times and tempo" help="When each move starts, from the top of the show" on={countsheet.times} onChange={(v) => choose('countsheet', { times: v })} />
       <Toggle label="How people move" help="Follow the leader, gates, late starts" on={countsheet.moves} onChange={(v) => choose('countsheet', { moves: v })} />
       <Toggle label="Room to write" on={countsheet.roomy} onChange={(v) => choose('countsheet', { roomy: v })} />
     </>

@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
+import { app, Menu, shell, type MenuItemConstructorOptions } from 'electron'
 import { APP_NAME } from '../core/brand'
 import { menus, type MenuItem } from '../core/menus'
 
@@ -64,7 +64,7 @@ export function buildMenu(send: (command: string) => void, isDev: boolean): void
   )
 }
 
-export function applyMenuState(_window: BrowserWindow | null, state: Record<string, boolean>): void {
+export function applyMenuState(state: Record<string, boolean>): void {
   const menu = Menu.getApplicationMenu()
   if (!menu) return
   for (const [id, enabled] of Object.entries(state)) {

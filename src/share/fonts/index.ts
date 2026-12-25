@@ -1,9 +1,10 @@
+import { APP_NAME } from '@core/brand'
 import type { Face } from '../page'
 import textUrl from './print-text.ttf?inline'
 import boldUrl from './print-bold.ttf?inline'
 import heavyUrl from './print-heavy.ttf?inline'
 
-export const PRINT_FAMILY: Record<Face, string> = { text: 'Coverdown Print Text', bold: 'Coverdown Print Bold', heavy: 'Coverdown Print Heavy' }
+export const PRINT_FAMILY: Record<Face, string> = { text: `${APP_NAME} Print Text`, bold: `${APP_NAME} Print Bold`, heavy: `${APP_NAME} Print Heavy` }
 
 export function fromBase64(base64: string): Uint8Array<ArrayBuffer> {
   const raw = atob(base64)

@@ -43,6 +43,7 @@ export const menus = (mac: boolean) => ({
     ['Snap to grid', 'arrange.snap', 'CmdOrCtrl+G'],
     ['Cover and dress', 'arrange.cover', 'CmdOrCtrl+D'],
     ['Spread evenly', 'arrange.distribute', 'CmdOrCtrl+E'],
+    ['Straighten', 'arrange.straighten'],
     ['Line up front to back', 'arrange.alignX'],
     ['Line up side to side', 'arrange.alignY'],
     ['Mirror across the 50', 'arrange.mirror', 'CmdOrCtrl+Shift+M'],

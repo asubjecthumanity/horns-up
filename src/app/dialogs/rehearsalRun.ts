@@ -18,72 +18,93 @@ export interface Plan {
 export interface Progress { pass: number; wait: number; clicks: number }
 const IDLE: Progress = { pass: 0, wait: 0, clicks: 0 }
 
-export function useRun(plan: Plan): { progress: Progress; run: () => void; stop: () => void } {
-  const [progress, setProgress] = useState(IDLE)
-  const latest = useRef(plan)
-  latest.current = plan
-  /** The move being run. It keeps its own set number, because the store's follows the playhead. */
-  const live = useRef<{ pass: number; index: number; timer: number } | null>(null)
+export interface Runner {
+  run: () => void
+  stop: () => void
+  /** Stops, and lets go of the store and the player. */
+  leave: () => void
+}
 
+export function makeRunner(plan: () => Plan, report: (progress: Progress) => void): Runner {
+  /**
+   * What is under way. It keeps its own set number, because the store's follows the playhead. `timer` is there only
+   * while people walk back, and then nothing the playhead does counts: parking it on the set looks just like arriving.
+   */
+  let live: { pass: number; index: number; clicks: number; timer: ReturnType<typeof setInterval> | null } | null = null
+
+  const end = (): void => {
+    if (live?.timer) clearInterval(live.timer)
+    live = null
+  }
   const stop = (): void => {
-    const at = live.current
-    if (!at) return
-    live.current = null
-    window.clearInterval(at.timer)
-    setProgress(IDLE)
-    useStore.getState().goToSet(at.index)
+    if (!live) return
+    const { index } = live
+    end()
+    report(IDLE)
+    useStore.getState().goToSet(index)
   }
 
   const go = (pass: number): void => {
-    const { index, countOff } = latest.current
+    end()
+    const { index, countOff } = plan()
     const s = useStore.getState()
-    live.current = { pass, index, timer: 0 }
     s.goToCount(compileShow(s.show).spans[index]!.start)
     player.setCountOff(countOff)
-    setProgress({ pass, wait: 0, clicks: countOff })
+    live = { pass, index, clicks: countOff, timer: null }
+    report({ pass, wait: 0, clicks: countOff })
     s.setUi({ playing: true, loop: false })
   }
 
   /** The move has arrived and held. Go again, wait for people to reset, or finish. */
-  const finish = (): void => {
-    const at = live.current!
-    const { repeats, reset } = latest.current
-    useStore.getState().goToSet(at.index)
-    if (at.pass >= repeats) return stop()
-    if (!reset) return go(at.pass + 1)
+  const finish = ({ pass, index }: { pass: number; index: number }): void => {
+    const { repeats, reset } = plan()
+    if (pass >= repeats) return stop()
+    // Off the books before the playhead is parked, or the store's news of it would finish the same run twice.
+    end()
+    useStore.getState().goToSet(index)
+    if (!reset) return go(pass + 1)
     let wait = reset
-    setProgress({ pass: at.pass, wait, clicks: 0 })
-    at.timer = window.setInterval(() => {
-      if (--wait > 0) return setProgress({ pass: at.pass, wait, clicks: 0 })
-      window.clearInterval(at.timer)
-      go(at.pass + 1)
+    const timer = setInterval(() => {
+      if (--wait > 0) report({ pass, wait, clicks: 0 })
+      else go(pass + 1)
     }, 1000)
+    live = { pass, index, clicks: 0, timer }
+    report({ pass, wait, clicks: 0 })
   }
 
-  const act = useRef({ finish, stop })
-  act.current = { finish, stop }
-  useEffect(() => {
-    const stops = [
-      useStore.subscribe((s, before) => {
-        const at = live.current
-        if (!at || at.timer || !before.playing) return
-        const { end } = compileShow(s.show).spans[at.index]!
-        // The last set ends with the show, where the player stops by itself.
-        if (s.count >= end - 0.02) act.current.finish()
-        else if (!s.playing) act.current.stop()
-      }),
-      player.subscribe(({ countOff }) => {
-        if (live.current) setProgress((p) => (p.clicks === countOff ? p : { ...p, clicks: countOff }))
-      }),
-    ]
-    return () => {
-      stops.forEach((x) => x())
-      window.clearInterval(live.current?.timer)
-      if (live.current) useStore.getState().goToSet(live.current.index)
-      live.current = null
+  const letGo = [
+    useStore.subscribe((s, before) => {
+      if (!live || live.timer || !before.playing) return
+      const { end: over } = compileShow(s.show).spans[live.index]!
+      // The last set ends with the show, where the player stops by itself.
+      if (s.count >= over - 0.02) finish(live)
+      else if (!s.playing) stop()
+    }),
+    player.subscribe(({ countOff }) => {
+      if (!live || live.timer || live.clicks === countOff) return
+      live.clicks = countOff
+      report({ pass: live.pass, wait: 0, clicks: countOff })
+    }),
+  ]
+  return {
+    run: () => go(1),
+    stop,
+    leave: () => {
+      stop()
+      letGo.forEach((x) => x())
       player.setCountOff(useSettings.getState().countOff)
-    }
-  }, [])
+    },
+  }
+}
 
-  return { progress, run: () => go(1), stop }
+export function useRun(plan: Plan): { progress: Progress; run: () => void; stop: () => void } {
+  const [progress, setProgress] = useState(IDLE)
+  const latest = useRef(plan)
+  latest.current = plan
+  const runner = useRef<Runner | null>(null)
+  useEffect(() => {
+    const made = (runner.current = makeRunner(() => latest.current, setProgress))
+    return made.leave
+  }, [])
+  return { progress, run: () => runner.current?.run(), stop: () => runner.current?.stop() }
 }

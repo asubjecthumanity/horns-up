@@ -2,6 +2,7 @@
 import type { DrillSet, Form, PerformerId, Pt, Show } from './types'
 import { dist } from './geometry'
 import { formSpots, isClosed } from './forms'
+import { SHAPED, leaveMoves } from './moves'
 import { readingOrder, readRow } from './rows'
 
 /**
@@ -296,9 +297,7 @@ export function reassignSet(show: Show, index: number, ids: PerformerId[], opts:
               return m.kind === 'waypoints' ? { ...m, performerIds, stops: Object.fromEntries(Object.entries(m.stops).map(([id, list]) => [trade(id), list])) } : { ...m, performerIds }
             })
           : // A move shaped for one person's path makes no sense for another's.
-            set.moves
-              .map((m) => (m.performerIds.some((id) => takes.has(id)) ? { ...m, performerIds: m.performerIds.filter((id) => !takes.has(id)) } : m))
-              .filter((m) => m.performerIds.length > 0),
+            leaveMoves(set.moves, new Set(takes.keys()), show.sets[i - 1]?.positions, SHAPED),
     }
   })
   return { ...show, sets }

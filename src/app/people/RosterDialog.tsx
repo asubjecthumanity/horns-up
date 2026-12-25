@@ -3,13 +3,13 @@ import { applyRoster, planRoster } from '@core/roster'
 import { listWords, plural } from '@core/words'
 import { useStore } from '@app/state/store'
 import { Button, Dialog, Switch } from '@app/ui/kit'
-import { RosterReader, type Reading } from './RosterReader'
+import { EMPTY, RosterReader, type Reading } from './RosterReader'
 import './people.css'
 
 /** Puts a class list onto the spots in the show. */
 export function RosterDialog({ onClose }: { onClose: () => void }): ReactNode {
   const show = useStore((s) => s.show)
-  const [reading, setReading] = useState<Reading>({ entries: [], map: {} })
+  const [reading, setReading] = useState<Reading>(EMPTY)
   const [replace, setReplace] = useState(false)
   const [addExtra, setAddExtra] = useState(false)
   const plan = useMemo(() => planRoster(show, reading.entries, reading.map, { replace }), [show, reading, replace])
@@ -43,7 +43,7 @@ export function RosterDialog({ onClose }: { onClose: () => void }): ReactNode {
             {plan.seat[0] && <>, starting with {plan.seat[0].label} {plan.seat[0].name}</>}.
             {plan.same > 0 && ` ${plural(plan.same, 'person is', 'people are')} already where the list puts them.`}
           </p>
-          {plan.skipped.length > 0 && <p>{plural(plan.skipped.length, 'person', 'people')} will be left out because their section isn’t matched above.</p>}
+          {plan.skipped.length > 0 && <p>{plural(plan.skipped.length, 'person', 'people')} will be left out, as you chose above.</p>}
           {plan.open.length > 0 && <p>{plan.open.length > 6 ? `${plan.open.length} spots` : listWords(plan.open)} still {plan.open.length === 1 ? 'needs' : 'need'} a name.</p>}
           {named && <div className="line"><Switch on={replace} onChange={setReplace} label="Replace the names already there" /><span>Replace the names already there</span></div>}
           {extra > 0 && (

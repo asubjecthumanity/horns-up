@@ -35,7 +35,7 @@ export function readColors(): Colors {
 const FONT = "'Atkinson Hyperlegible Next Variable', system-ui, sans-serif"
 
 /** The buttons over the bottom of the picture. Nothing that matters is drawn underneath them. */
-const BUTTONS = 52
+const BUTTONS = 56
 
 /** Holds still for the whole move: both ends of the walk are in view from the start. */
 export function closeUp(book: Book, me: number, set: number, turned: boolean, w: number, h: number): Camera {
@@ -147,7 +147,9 @@ export function drawScene(ctx: Ctx, book: Book, cam: Camera, w: number, h: numbe
     const a = ((90 - scene.facing + (scene.turned ? 180 : 0)) * Math.PI) / 180
     ctx.beginPath()
     ctx.moveTo(here.x, here.y)
-    ctx.lineTo(here.x + Math.cos(a) * R * 2.1, here.y + Math.sin(a) * R * 2.1)
+    const nose = { x: here.x + Math.cos(a) * R * 2.1, y: here.y + Math.sin(a) * R * 2.1 }
+    ctx.lineTo(nose.x, nose.y)
+    taken.push([Math.min(here.x, nose.x) - 3, Math.min(here.y, nose.y) - 3, Math.max(here.x, nose.x) + 3, Math.max(here.y, nose.y) + 3])
     ctx.strokeStyle = color
     ctx.lineWidth = 4
     ctx.stroke()

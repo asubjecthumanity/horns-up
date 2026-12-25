@@ -1,11 +1,13 @@
 /** Every edit to a show, as pure functions: (show, …) → new show. The store wraps them with undo. */
 import type {
-  DrillSet, Form, Id, Move, Performer, PerformerId, PropDef, PropPlacement, Pt, Revision, Section, SetId, Show,
+  DrillSet, Form, Id, Move, Performer, PerformerId, PropDef, PropPlacement, Pt, Revision, Section, Show,
 } from './types'
+import { snapTo } from './field'
 import { formSpots, mapFormPoints } from './forms'
 import { centroid, rotate, samePt } from './geometry'
 import { newId } from './ids'
-import { compileShow, naturalEnds, setSpans } from './motion'
+import { compileShow, naturalEnds, propAt, setSpans } from './motion'
+import { SHAPED, leaveMoves, splitMoves } from './moves'
 
 // ───────────────────────── Small helpers
 
@@ -40,11 +42,6 @@ const leaveForms = (forms: Form[], ids: ReadonlySet<string>, closeGap: boolean):
     })
     .filter((f) => f.slots.some((s) => s !== null))
 
-const leaveMoves = (moves: Move[], ids: ReadonlySet<string>): Move[] =>
-  moves
-    .map((m) => (m.performerIds.some((id) => ids.has(id)) ? { ...m, performerIds: m.performerIds.filter((id) => !ids.has(id)) } : m))
-    .filter((m) => m.performerIds.length > 0)
-
 /** Puts everyone in a form back on their slots. */
 const settleForm = (set: DrillSet, form: Form): DrillSet => {
   const spots = formSpots(form)
@@ -57,14 +54,18 @@ const settleForm = (set: DrillSet, form: Form): DrillSet => {
 
 // ───────────────────────── Positions
 
-/** Moves people by hand in one set. Anyone moved leaves the form they were on. */
-export function setPositions(show: Show, index: number, next: Record<PerformerId, Pt>): Show {
+/**
+ * Moves people by hand in one set. Anyone moved leaves the form they were on, and the form keeps their place open.
+ * `letGo` is for tidying whole groups: a form with half its people gone would only be in the way, so it ends.
+ */
+export function setPositions(show: Show, index: number, next: Record<PerformerId, Pt>, opts: { letGo?: boolean } = {}): Show {
   return mapSet(show, index, (set) => {
     const moved = new Set(Object.keys(next).filter((id) => set.positions[id] && !samePt(set.positions[id]!, next[id]!)))
     if (!moved.size) return set
     const positions = { ...set.positions }
     for (const id of moved) positions[id] = next[id]!
-    return { ...set, positions, forms: leaveForms(set.forms, moved, false) }
+    const forms = opts.letGo ? set.forms.filter((f) => !f.slots.some((s) => s && moved.has(s))) : leaveForms(set.forms, moved, false)
+    return { ...set, positions, forms }
   })
 }
 
@@ -111,27 +112,15 @@ export const scaleSelection = (show: Show, index: number, ids: PerformerId[], kx
 export const mirrorSelection = (show: Show, index: number, ids: PerformerId[], aboutX = 0): Show =>
   transformSelection(show, index, ids, (p) => ({ x: 2 * aboutX - p.x, y: p.y }), { formsFollow: false })
 
-/** Sends B to the mirror image of where A stands, pairing by order. */
-export function mirrorOnto(show: Show, index: number, from: PerformerId[], to: PerformerId[], aboutX = 0): Show {
-  const set = show.sets[index]
-  if (!set) return show
-  const next: Record<PerformerId, Pt> = {}
-  for (let i = 0; i < Math.min(from.length, to.length); i++) {
-    const p = set.positions[from[i]!]
-    if (p) next[to[i]!] = { x: 2 * aboutX - p.x, y: p.y }
-  }
-  return setPositions(show, index, next)
-}
-
 export function snapSelection(show: Show, index: number, ids: PerformerId[], grid: number): Show {
   const set = show.sets[index]
   if (!set || grid <= 0) return show
   const next: Record<PerformerId, Pt> = {}
   for (const id of ids) {
     const p = set.positions[id]
-    if (p) next[id] = { x: Math.round(p.x / grid) * grid, y: Math.round(p.y / grid) * grid }
+    if (p) next[id] = snapTo(p, grid, show.field)
   }
-  return setPositions(show, index, next)
+  return setPositions(show, index, next, { letGo: true })
 }
 
 /** Two people trade spots: in this set only, or from here to the end of the show. */
@@ -152,7 +141,7 @@ export function swapPerformers(show: Show, index: number, a: PerformerId, b: Per
     if (fb !== undefined) facings[a] = fb
     const moves =
       i === index
-        ? leaveMoves(set.moves, new Set([a, b]))
+        ? leaveMoves(set.moves, new Set([a, b]), show.sets[i - 1]?.positions, SHAPED)
         : set.moves.map((m) => {
             const swapped = { ...m, performerIds: m.performerIds.map(trade) }
             if (swapped.kind === 'waypoints')
@@ -195,7 +184,8 @@ export function copyPositionsTo(show: Show, from: number, targets: number[], ids
 export function addForm(show: Show, index: number, form: Form): Show {
   return mapSet(show, index, (set) => {
     const ids = new Set(form.slots.filter((s): s is string => !!s))
-    const moves = set.moves.filter((m) => !(m.kind === 'follow' || m.kind === 'gate') || !m.performerIds.some((id) => ids.has(id)))
+    // The form now decides where they end up, so a move that also does has to let go of them.
+    const moves = leaveMoves(set.moves, ids, show.sets[index - 1]?.positions, ['follow', 'gate'])
     return settleForm({ ...set, moves, forms: [...leaveForms(set.forms, ids, false), form] }, form)
   })
 }
@@ -221,7 +211,7 @@ export function putMove(show: Show, index: number, move: Move): Show {
   const prev = show.sets[index - 1]!
   return mapSet(show, index, (set) => {
     const ids = new Set(move.performerIds)
-    const others = leaveMoves(set.moves.filter((m) => m.id !== move.id), ids)
+    const others = leaveMoves(set.moves.filter((m) => m.id !== move.id), ids, prev.positions)
     const plain = move.kind === 'straight' && !move.delay && !move.early && !move.ripple
     const moves = plain ? others : [...others, move]
     const ends = naturalEnds(move, prev.positions)
@@ -294,59 +284,36 @@ export function addSet(show: Show, after: number, counts = 16): Show {
   return plain ? renumberSets(next) : next
 }
 
-/** Splits the move into set `index` at `atCount`, keeping the motion the same as far as straight halves allow. */
+/** Splits the move into set `index` at `atCount`. Everyone is in the same place on every count as before. */
 export function splitSet(show: Show, index: number, atCount: number, subset = true): Show {
   const set = show.sets[index]
-  if (!set || index === 0 || atCount <= 0 || atCount >= set.counts) return show
+  const prev = show.sets[index - 1]
+  if (!set || !prev || atCount <= 0 || atCount >= set.counts) return show
   const plain = usesPlainNumbers(show)
   const compiled = compileShow(show)
   const travels = compiled.travels(index)
+  const start = compiled.spans[index]!.start
   const mid: Record<PerformerId, Pt> = {}
   compiled.ids.forEach((id, k) => (mid[id] = travels[k]!.at(atCount)))
+  const props = Object.fromEntries(
+    Object.entries(set.props).map(([id, at]): [Id, PropPlacement] => {
+      const now = propAt(show, compiled, id, start + atCount, index)
+      return [id, now ? { ...at, ...now } : at]
+    }),
+  )
   const first: DrillSet = {
-    ...set,
-    id: newId('set'),
-    name: `${set.name}-`,
-    counts: atCount,
-    hold: 0,
-    positions: mid,
-    facings: show.sets[index - 1]!.facings,
-    forms: [],
-    moves: set.moves
-      .map((m) => splitMove(m, atCount / set.counts, atCount, 'first'))
-      .filter((m): m is Move => !!m),
-    notes: [],
-    ink: [],
-    subset,
+    ...set, id: newId('set'), name: `${set.name}-`, counts: atCount, hold: 0, positions: mid, facings: prev.facings, props,
+    forms: [], notes: [], ink: [], subset,
   }
-  const second: DrillSet = {
-    ...set,
-    counts: set.counts - atCount,
-    moves: set.moves
-      .map((m) => splitMove(m, 1 - atCount / set.counts, atCount, 'second'))
-      .filter((m): m is Move => !!m),
-  }
-  const next = { ...show, sets: [...show.sets.slice(0, index), first, second, ...show.sets.slice(index + 1)] }
+  const halves = splitMoves(prev, set, [first, { ...set, counts: set.counts - atCount }], atCount, compiled.ids)
+  const next = { ...show, sets: [...show.sets.slice(0, index), ...halves, ...show.sets.slice(index + 1)] }
   return plain ? renumberSets(next) : next
 }
 
-function splitMove(m: Move, share: number, atCount: number, half: 'first' | 'second'): Move | null {
-  if (m.kind === 'gate') return { ...m, id: newId('move'), degrees: m.degrees * share, delay: 0, early: 0, ripple: 0 }
-  if (m.kind === 'waypoints') {
-    const stops: typeof m.stops = {}
-    for (const [id, list] of Object.entries(m.stops))
-      stops[id] = half === 'first' ? list.filter((s) => s.count < atCount) : list.filter((s) => s.count > atCount).map((s) => ({ ...s, count: s.count - atCount }))
-    return { ...m, id: newId('move'), stops, delay: 0, early: 0, ripple: 0 }
-  }
-  return null
-}
-
-export function deleteSet(show: Show, index: number, opts: { keepLength?: boolean } = {}): Show {
+export function deleteSet(show: Show, index: number): Show {
   if (show.sets.length <= 1 || !show.sets[index]) return show
   const plain = usesPlainNumbers(show)
-  const gone = show.sets[index]!
   let sets = show.sets.filter((_, i) => i !== index)
-  if (opts.keepLength && sets[index]) sets = sets.map((s, i) => (i === index ? { ...s, counts: s.counts + gone.counts + gone.hold } : s))
   if (index === 0) sets = sets.map((s, i) => (i === 0 ? { ...s, counts: 0, moves: [] } : s))
   const next = { ...show, sets }
   return plain ? renumberSets(next) : next
@@ -374,7 +341,31 @@ export function slideBoundary(show: Show, index: number, delta: number): Show {
   return { ...show, sets: show.sets.map((s, i) => (i === index ? { ...s, hold, counts } : i === index + 1 ? { ...s, counts: s.counts - d } : s)) }
 }
 
-export const setIndexById = (show: Show, id: SetId): number => show.sets.findIndex((s) => s.id === id)
+const sameSpots = (a: Record<string, Pt>, b: Record<string, Pt>): boolean => {
+  if (a === b) return true
+  for (const id in a) if (!b[id] || !samePt(a[id]!, b[id])) return false
+  return true
+}
+
+/**
+ * A set nobody has written yet stands exactly where the set before it does. When an edit changes that one, the
+ * unwritten sets after it go along, so they never send people back to an old picture. A set the edit changed by itself
+ * is left alone.
+ */
+export function carryOn(before: Show, after: Show): Show {
+  if (before.sets === after.sets || before.sets.length !== after.sets.length) return after
+  const sets = after.sets.slice()
+  let carried = false
+  for (let i = 1; i < sets.length; i++) {
+    const [oldPrev, old, prev] = [before.sets[i - 1]!, before.sets[i]!, sets[i - 1]!]
+    if (sets[i] !== old || prev.id !== oldPrev.id) continue
+    if (prev.positions === oldPrev.positions && prev.facings === oldPrev.facings && prev.forms === oldPrev.forms) continue
+    if (old.moves.length || !sameSpots(oldPrev.positions, old.positions) || JSON.stringify(old.facings) !== JSON.stringify(oldPrev.facings)) continue
+    sets[i] = { ...old, positions: prev.positions, facings: prev.facings, forms: prev.forms.map((f) => ({ ...f, id: newId('form') })) }
+    carried = true
+  }
+  return carried ? { ...after, sets } : after
+}
 
 // ───────────────────────── People
 
@@ -387,9 +378,17 @@ export const updateSection = (show: Show, id: Id, patch: Partial<Section>): Show
   sections: show.sections.map((s) => (s.id === id ? { ...s, ...patch, id } : s)),
 })
 
+/** Notes written for the section stay where they are, under its old name, for the writer to give to someone else. */
 export function removeSection(show: Show, id: Id): Show {
+  const gone = show.sections.find((s) => s.id === id)
+  if (!gone) return show
   const next = removePerformers(show, show.performers.filter((p) => p.sectionId === id).map((p) => p.id), 'gap')
-  return { ...next, sections: next.sections.filter((s) => s.id !== id) }
+  const audience = `${gone.name} (deleted)`
+  return {
+    ...next,
+    sections: next.sections.filter((s) => s.id !== id),
+    sets: next.sets.map((set) => (set.notes.some((n) => n.audience === id) ? { ...set, notes: set.notes.map((n) => (n.audience === id ? { ...n, audience } : n)) } : set)),
+  }
 }
 
 /** Adds people to a section in every set, in a row starting at `at`. Returns the new ids too. */
@@ -446,12 +445,12 @@ export function removePerformers(show: Show, ids: PerformerId[], holes: 'gap' | 
   return {
     ...show,
     performers: show.performers.filter((p) => !gone.has(p.id)),
-    sets: show.sets.map((set) => {
+    sets: show.sets.map((set, i) => {
       const next: DrillSet = {
         ...set,
         positions: omit(set.positions, gone),
         facings: omit(set.facings, gone),
-        moves: leaveMoves(set.moves, gone),
+        moves: leaveMoves(set.moves, gone, show.sets[i - 1]?.positions),
         forms: leaveForms(set.forms, gone, holes === 'close'),
       }
       if (holes === 'gap') return next
@@ -520,32 +519,8 @@ export function placeProp(show: Show, index: number, id: Id, patch: Partial<Prop
 // ───────────────────────── Versions
 
 export function takeRevision(show: Show, name: string): Show {
-  const rev: Revision = { id: newId('rev'), name, date: new Date().toISOString(), sets: show.sets, performers: show.performers }
+  const rev: Revision = { id: newId('rev'), name, date: new Date().toISOString(), field: show.field, sets: show.sets, performers: show.performers }
   return { ...show, revisions: [...show.revisions, rev] }
-}
-
-export interface DotChange { performerId: PerformerId; setId: SetId; setName: string; before: Pt | null; after: Pt | null }
-
-/** Which dots differ from a version students already hold. Small shifts under `tolerance` steps are ignored. */
-export function changesSince(show: Show, rev: Revision, tolerance = 0.125): DotChange[] {
-  const out: DotChange[] = []
-  const old = new Map(rev.sets.map((s) => [s.id, s]))
-  const now = new Map(show.sets.map((s) => [s.id, s]))
-  for (const set of show.sets) {
-    const was = old.get(set.id)
-    for (const p of show.performers) {
-      const after = set.positions[p.id] ?? null
-      const before = was?.positions[p.id] ?? null
-      if (after && before && Math.hypot(after.x - before.x, after.y - before.y) <= tolerance) continue
-      if (!after && !before) continue
-      out.push({ performerId: p.id, setId: set.id, setName: set.name, before, after })
-    }
-  }
-  for (const set of rev.sets) {
-    if (now.has(set.id)) continue
-    for (const p of show.performers) if (set.positions[p.id]) out.push({ performerId: p.id, setId: set.id, setName: set.name, before: set.positions[p.id]!, after: null })
-  }
-  return out
 }
 
 export { setSpans }

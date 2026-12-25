@@ -6,7 +6,6 @@ import { coordinateOf, pointOf } from '@core/coords'
 import { SECTION_LIBRARY } from '@core/create'
 import { FIELD_PRESETS } from '@core/field'
 import { findPeople } from '@core/find'
-import { countsNeeded, fixesFor } from '@core/fixes'
 import { dist } from '@core/geometry'
 import { compileShow } from '@core/motion'
 import * as ops from '@core/ops'
@@ -55,13 +54,6 @@ describe('spacing people', () => {
     const next = arrange.spaceApart(ops.addForm(show, 0, line(ids, { x: 0, y: 0 }, { x: 6, y: 0 })), 0, ids, 3)
     expect(next.sets[0]!.forms).toHaveLength(1)
     expect(gapsBetween(spots(next, 0, ids))).toMatchObject({ min: 3, max: 3 })
-  })
-  it('separates people who share a dot, away from the crowd', () => {
-    const { ids, show } = showWith(4)
-    const next = arrange.spreadOut(place(show, 0, ids, at([0, 20], [0, 20], [2, 20], [-2, 20])), 0, ids.slice(0, 2))
-    const [a, b] = spots(next, 0, ids)
-    expect(dist(a!, b!)).toBeCloseTo(2)
-    for (const p of spots(next, 0, ids.slice(2))) expect(Math.min(dist(a!, p), dist(b!, p))).toBeGreaterThan(1.9)
   })
 })
 
@@ -149,7 +141,7 @@ describe('versions', () => {
     const saved = ops.takeRevision(show, 'Camp')
     const later = ops.nudge(ops.removePerformers(saved, [ids[0]!], 'gap'), 0, [ids[1]!], 5, 0)
     const back = arrange.restoreRevision(later, later.revisions[0]!)
-    expect(ops.changesSince(back, back.revisions[0]!)).toEqual([])
+    expect(back.sets).toEqual(show.sets)
     expect(back.performers).toHaveLength(3)
     expect(back.revisions).toHaveLength(1)
   })
@@ -184,34 +176,6 @@ describe('naming sets', () => {
     expect(words.setsWords(show, [0, 1, 2, 3])).toBe('Sets 1 to 4')
     expect(words.setsWords(show, [0, 2])).toBe('Sets 1 and 3')
     expect(words.setsWords(show, [0, 1, 3, 4, 6])).toBe('5 sets')
-  })
-})
-
-describe('fixes', () => {
-  it('offers easier paths, a wait, or more counts, and only when they work', () => {
-    const { ids, show: s0 } = showWith(2)
-    const crossed = place(ops.addSet(s0, 0, 8), 1, ids, at([2, 20], [0, 20]))
-    const fix = fixesFor(crossed, problemsInto(crossed, 1)[0]!)
-    expect(fix[0]!.label).toBe('Find easier paths')
-    expect(problemsInto(fix[0]!.result, 1)).toEqual([])
-    const far = ops.nudge(ops.addSet(s0, 0, 8), 1, ids, 0, -15)
-    expect(countsNeeded(far, 1)).toBe(12)
-    const more = fixesFor(far, problemsInto(far, 1)[0]!).find((f) => f.label === 'Give it 12 counts')!
-    expect(problemsInto(more.result, 1)).toEqual([])
-  })
-  it('lets two people cross by having one wait', () => {
-    const { ids, show: s0 } = showWith(2)
-    let show = place(ops.addSet(s0, 0, 16), 0, ids, at([-6, 20], [0, 14]))
-    show = place(show, 1, ids, at([6, 20], [0, 26]))
-    const problem = problemsInto(show, 1).find((p) => p.kind === 'collision')!
-    const wait = fixesFor(show, problem).find((f) => /waits/.test(f.label))!
-    expect(problemsInto(wait.result, 1).some((p) => p.kind === 'collision')).toBe(false)
-  })
-  it('stops flagging what the writer meant', () => {
-    const { ids, show: s0 } = showWith(2)
-    const show = place(ops.addSet(s0, 0, 8), 1, ids, at([2, 20], [0, 20]))
-    const key = problemsInto(show, 1)[0]!.key
-    expect(problemsInto({ ...show, limits: { ...show.limits, quiet: [key] } }, 1)).toEqual([])
   })
 })
 

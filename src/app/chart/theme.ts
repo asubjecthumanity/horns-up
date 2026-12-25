@@ -44,8 +44,3 @@ export function onGround(color: string, dark: boolean): string {
   return out
 }
 
-/** Ink that can be read on top of a dot of this colour. */
-export function inkOn(color: string): string {
-  const n = parseInt(color.slice(1), 16)
-  return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255) > 150 ? '#17211c' : '#ffffff'
-}

@@ -212,6 +212,7 @@ export function readFrontToBack(text: string, field: FieldSpec): AxisResult {
     .replace(/\b(hs|ch|ncaa|nfl)(?=[fb]h\b)/g, '$1 ')
     // The direction goes first, so the "front" in "in front of" is not taken for the front hash.
     .replace(/\bin\s*-?\s*front\b(\s*of\b)?|\binfront(of)?\b|\bifo\b|\bfront\s+of\b/g, ' @before ')
+    .replace(/\bfrn?t?\b(?=\s*(?:the\s*)?(?:[fb]h|[fb]sl|front|back|home|visitors?)\b)/g, ' @before ')
     .replace(/\bin\s+back\b(\s*of\b)?|\bback\s+of\b|\b(behind|bhd|bhnd|bhind|beh)\b/g, ' @behind ')
     .replace(/\b(between|split|splitting|midway)\s+(the\s+)?hash(es)?\b/g, ' @middle ')
     .replace(/\b(front|fr|frnt|home|near|back|bk|rear|far|away|visitors?|f|b)\s*(side\s*lines?|side\s*ln|sl|side|line|ln|edge|hash(?:es)?|hsh)\b/g, (_, end: string, what: string) => {
@@ -229,6 +230,7 @@ export function readFrontToBack(text: string, field: FieldSpec): AxisResult {
   let hash: HashKind | undefined
   let dir: 'before' | 'behind' | 'in' | 'out' | undefined
   let steps: number | undefined
+  let on = false
   for (const t of tokens(s)) {
     if (t.kind === 'number') {
       if (steps !== undefined) return no('has more numbers than a dot needs')
@@ -244,7 +246,8 @@ export function readFrontToBack(text: string, field: FieldSpec): AxisResult {
     } else if (way) {
       if (dir && dir !== way) return no('points two ways at once')
       dir = way
-    } else if (w === '@middle' || /^(center|centre|middle)$/.test(w)) middle = true
+    } else if (w === 'on') on = true
+    else if (w === '@middle' || /^(center|centre|middle)$/.test(w)) middle = true
     else if (HASH_WORDS[w]) hash = HASH_WORDS[w]
     // Left over once the mark is known: "FH 4 front", "FH 4 back".
     else if (w === 'front' && !dir) dir = 'before'
@@ -264,6 +267,7 @@ export function readFrontToBack(text: string, field: FieldSpec): AxisResult {
   const at = markAt(field, mark, hash)
   if (at === null) return no('counts from a hash, and an indoor floor has none')
   if (!steps) return steps === undefined && dir ? no('says which way but not how many steps') : done(at)
+  if (on && !dir) return no('says on a line and a number of steps as well')
   if (steps > 120) return no('is more than 120 steps from its line')
   // From a side line there is only one way onto the field, so "12 off the front side line" is clear.
   if (!dir && (mark === 'frontLine' || mark === 'backLine')) dir = 'in'

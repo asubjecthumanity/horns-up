@@ -114,7 +114,7 @@ export function makeOpenMarch(sheet: Sheet, createdAt = new Date()): string {
       },
     },
     performers: sheet.people.map((p) => ({
-      id: marcher.get(p.id)!, label: p.label, section: p.sectionName || 'Other', ...(p.name && { name: p.name }), ...(p.notes && { notes: p.notes }),
+      id: marcher.get(p.id)!, label: p.label, section: p.sectionName || 'Other', ...(p.name && { name: p.name }),
     })),
     performerAppearance: {
       performers: [],

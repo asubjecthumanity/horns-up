@@ -42,7 +42,7 @@ function Welcome(): ReactNode {
     <section className="tour" data-place="aside" role="dialog" aria-label="Tour">
       <h2>This is Beacon, the sample show</h2>
       <p>Two minutes, 76 people, 20 sets. It is yours to take apart: nothing you do here changes the original.</p>
-      <p>Would you like a quick look around? {TOUR_STEPS.length} small things to try, about three minutes.</p>
+      <p>Would you like a quick look around? {TOUR_STEPS.length} small things to try, about four minutes.</p>
       <div className="tour-foot">
         <Button look="quiet" onClick={() => go(null)}>Not now</Button>
         <Button look="primary" onClick={() => go(TOUR_START)}>Show me</Button>

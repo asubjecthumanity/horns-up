@@ -16,6 +16,7 @@ const api: DeskApi = {
   pathOf: (file) => webUtils.getPathForFile(file),
   chooseSavePath: call('file:choose-save'),
   writeFile: call('file:write'),
+  saveShow: call('file:save-show'),
   chooseFolder: call('file:choose-folder'),
   reveal: call('file:reveal'),
   openExternally: call('file:open-externally'),
@@ -35,7 +36,12 @@ const api: DeskApi = {
   ask: call('dialog:ask'),
   onMenu: listen<[string]>('menu'),
   onOpenPath: listen<[string]>('open-path'),
-  onCloseRequest: listen<[]>('close-request'),
+  onCloseRequest: (handler) =>
+    listen<[]>('close-request')(() => {
+      // Tells main the window is alive, however long the person takes over the question.
+      ipcRenderer.send('window:heard-close')
+      handler()
+    }),
   answerClose: (close) => ipcRenderer.send('window:answer-close', close),
   setMenuState: (state) => ipcRenderer.send('menu:state', state),
 }

@@ -6,6 +6,9 @@ export const emptySet = (name: string, counts: number): DrillSet => ({
   id: newId('set'), name, counts, hold: 0, positions: {}, facings: {}, forms: [], moves: [], props: {}, notes: [], ink: [],
 })
 
+/** Colours that are saved in the show but belong to nobody: people with no section, the pencil, and a new prop. */
+export const LOOSE = { person: '#555555', pencil: '#e2520f', prop: '#6b7a72' } as const
+
 /** Section colours were picked to stay apart for the common forms of colour blindness; symbols differ too. */
 export const SECTION_LIBRARY: Omit<Section, 'id'>[] = [
   { name: 'Piccolo', code: 'P', family: 'woodwind', color: '#7a4fd0', symbol: 'diamond', equipment: 'flute' },

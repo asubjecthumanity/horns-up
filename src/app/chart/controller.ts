@@ -2,10 +2,12 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { seatOnForm } from '@core/assign'
 import { stepsToFive } from '@core/coords'
+import { LOOSE } from '@core/create'
+import { snapTo } from '@core/field'
 import { formOutline } from '@core/forms'
 import { bounds, dist, makeTrack, rotate, smoothPath, trackProject, trackAt, turnBetween } from '@core/geometry'
 import { newId } from '@core/ids'
-import { compileShow, followTrack } from '@core/motion'
+import { compileShow, followTrack, isGentle } from '@core/motion'
 import * as ops from '@core/ops'
 import type { Form, FormKind, PerformerId, Pt } from '@core/types'
 import { atSet, useStore } from '@app/state/store'
@@ -49,6 +51,8 @@ export class ChartController {
   guides: { x: Pt | null; y: Pt | null } = { x: null, y: null }
   private press: Press | null = null
   private down = { x: 0, y: 0, moved: false }
+  /** This press has begun changing the show. */
+  private dragging = false
 
   constructor(private cam: ChartCamera, private redraw: () => void, private setReadout: () => void) {}
 
@@ -142,14 +146,20 @@ export class ChartController {
   }
 
   private snap(p: Pt, e: { altKey: boolean }): Pt {
+    return e.altKey ? p : snapTo(p, get().snap, get().show.field)
+  }
+
+  /** Whole steps of the grid for a distance, where there is no line to land on. */
+  private snapBy(d: Pt, e: { altKey: boolean }): Pt {
     const g = get().snap
-    return g > 0 && !e.altKey ? { x: Math.round(p.x / g) * g, y: Math.round(p.y / g) * g } : p
+    return g > 0 && !e.altKey ? { x: Math.round(d.x / g) * g, y: Math.round(d.y / g) * g } : d
   }
 
   // ───────────── Pointer
 
   pointerDown(e: ReactPointerEvent<HTMLElement>, sx: number, sy: number): void {
     const s = get()
+    this.dragging = false
     this.down = { x: sx, y: sy, moved: false }
     const p = this.cam.toField(sx, sy)
     if (e.button === 1 || s.tool === 'hand') {
@@ -255,6 +265,13 @@ export class ChartController {
       return
     }
     if (!this.down.moved) return
+    if (this.dragging && !s.gesture) {
+      // Something else ended the drag: a key, a menu, undo. Going on would count the distance twice.
+      this.press = null
+      this.redraw()
+      return
+    }
+    this.dragging = true
     const i = s.setIndex
 
     if (press.kind === 'dots') {
@@ -292,7 +309,7 @@ export class ChartController {
       })
     } else if (press.kind === 'form') {
       if (!s.gesture) s.beginGesture('Move form')
-      const g = this.snap({ x: p.x - press.from.x, y: p.y - press.from.y }, e)
+      const g = this.snapBy({ x: p.x - press.from.x, y: p.y - press.from.y }, e)
       const ids = s.selection
       s.previewGesture((show) => ops.nudge(show, i, ids, g.x, g.y))
     } else if (press.kind === 'prop') {
@@ -446,6 +463,7 @@ export class ChartController {
 
   /** Leaving a tool drops whatever was half drawn with it. */
   toolChanged(): void {
+    get().endGesture()
     this.draft = null
     this.press = null
     this.redraw()
@@ -571,7 +589,7 @@ export class ChartController {
       }
     } else if (d.kind === 'ink') {
       this.draft = null
-      const stroke = { color: '#e2520f', width: 0.25, points: thin(d.points) }
+      const stroke = { color: LOOSE.pencil, width: 0.25, points: thin(d.points) }
       if (d.points.length > 1) s.apply('Pencil', (show) => ops.mapSet(show, s.setIndex, (set) => ({ ...set, ink: [...(set.ink ?? []), stroke] })))
     } else if (d.kind === 'measure') {
       if (!this.down.moved) this.draft = null
@@ -583,7 +601,7 @@ export class ChartController {
       const at = big ? { x: (d.from.x + d.to.x) / 2, y: (d.from.y + d.to.y) / 2 } : d.from
       let id = ''
       s.apply('Add prop', (show) => {
-        const r = ops.addProp(show, { name: `Prop ${show.props.length + 1}`, shape: 'rect', width: big ? w : 8, depth: big ? h : 2, height: 4, color: '#6b7a72', walkable: false }, { ...at, rotation: 0 })
+        const r = ops.addProp(show, { name: `Prop ${show.props.length + 1}`, shape: 'rect', width: big ? w : 8, depth: big ? h : 2, height: 4, color: LOOSE.prop, walkable: false }, { ...at, rotation: 0 })
         id = r.id
         return r.show
       })
@@ -655,7 +673,7 @@ export class ChartController {
     const id = newId('move')
     this.draft = null
     s.goToSet(s.setIndex)
-    s.apply('Follow the leader', (show) => ops.putMove(show, s.setIndex, { id, kind: 'follow', performerIds: order, path: route, smooth: true }))
+    s.apply('Follow the leader', (show) => ops.putMove(show, s.setIndex, { id, kind: 'follow', performerIds: order, path: route, smooth: isGentle(route) }))
     s.setUi({ tool: 'select', selectedMoveId: id, panel: 'set' })
   }
 
@@ -726,7 +744,7 @@ export class ChartController {
     }
     if (d?.kind === 'follow') {
       const spots = this.startSpots()
-      const { travel } = followTrack(d.order.map((id) => spots[id]!), [...d.route, d.cursor], true)
+      const { travel } = followTrack(d.order.map((id) => spots[id]!), { path: [...d.route, d.cursor], smooth: isGentle([...d.route, d.cursor]) })
       return `${travel.toFixed(1)} steps. ${stride(travel)}`
     }
     if (d?.kind === 'gate' && d.turning) {

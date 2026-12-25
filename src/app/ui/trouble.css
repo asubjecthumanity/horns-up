@@ -1,0 +1,3 @@
+.trouble { height: 100%; display: grid; align-content: center; justify-items: center; gap: var(--s3); padding: var(--s6); text-align: center; background: var(--ground); color: var(--ink); }
+.trouble p { max-width: 52ch; color: var(--ink-2); }
+.trouble-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); }

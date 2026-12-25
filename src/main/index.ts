@@ -28,6 +28,34 @@ function openPath(path: string): void {
   } else pendingPath = path
 }
 
+let unheard: NodeJS.Timeout | undefined
+let wayOut: AbortController | null = null
+
+/** A window that has stopped answering can still be closed. The question goes away by itself if the window comes back. */
+async function offerWayOut(): Promise<void> {
+  if (wayOut || !win) return
+  const asked = (wayOut = new AbortController())
+  const { response } = await dialog.showMessageBox({
+    type: 'warning',
+    message: `${APP_NAME} has stopped answering`,
+    detail: 'You can wait for it, or close it. When you open it again it will offer back your unsaved work, apart from the last few seconds.',
+    buttons: ['Keep waiting', 'Close it'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+    signal: asked.signal,
+  })
+  wayOut = null
+  if (asked.signal.aborted || response !== 1) {
+    quitting = false
+    return
+  }
+  closeAllowed = true
+  // The page cannot run its own goodbye, so it is not asked to.
+  win?.destroy()
+  if (quitting) app.quit()
+}
+
 function createWindow(): void {
   const area = screen.getPrimaryDisplay().workAreaSize
   closeAllowed = false
@@ -39,7 +67,8 @@ function createWindow(): void {
     minHeight: LEAST.height,
     show: false,
     title: APP_NAME,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#22252a' : '#e6ebe7',
+    // The two grounds from tokens.css, so the window does not flash another color before the page is drawn.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1d2024' : '#dfe5e1',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 16, y: 15 },
     webPreferences: {
@@ -57,8 +86,15 @@ function createWindow(): void {
     if (closeAllowed || !ready) return
     e.preventDefault()
     win?.webContents.send('close-request')
+    clearTimeout(unheard)
+    unheard = setTimeout(() => void offerWayOut(), 5000)
   })
-  win.on('closed', () => (win = null))
+  win.on('closed', () => {
+    clearTimeout(unheard)
+    win = null
+  })
+  win.on('unresponsive', () => void offerWayOut())
+  win.on('responsive', () => wayOut?.abort())
   win.webContents.on('render-process-gone', (_e, details) => {
     if (details.reason === 'clean-exit') return
     ready = false
@@ -95,10 +131,8 @@ function register(): void {
     const r = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
     return r.canceled || !r.filePath ? null : r.filePath
   })
-  handle('file:write', async (path: string, bytes: Uint8Array) => {
-    if (isShowPath(path)) await files.backUp(path)
-    await files.writeSafely(path, bytes)
-  })
+  handle('file:write', files.writeSafely)
+  handle('file:save-show', files.saveShow)
   handle('file:choose-folder', async (title: string) => {
     const options: OpenDialogOptions = { title, properties: ['openDirectory', 'createDirectory'] }
     const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
@@ -150,6 +184,10 @@ function register(): void {
     win.setMinimumSize(least.width, least.height)
     if (width < least.width || height < least.height) win.setSize(Math.max(width, least.width), Math.max(height, least.height))
   })
+  ipcMain.on('window:heard-close', () => {
+    clearTimeout(unheard)
+    wayOut?.abort()
+  })
   ipcMain.on('window:answer-close', (_e, close: boolean) => {
     if (!close) {
       quitting = false
@@ -159,7 +197,7 @@ function register(): void {
     if (quitting) app.quit()
     else win?.close()
   })
-  ipcMain.on('menu:state', (_e, state: Record<string, boolean>) => applyMenuState(win, state))
+  ipcMain.on('menu:state', (_e, state: Record<string, boolean>) => applyMenuState(state))
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()

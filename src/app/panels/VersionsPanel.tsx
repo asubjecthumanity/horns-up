@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { restoreRevision } from '@core/arrange'
-import { coordinateOf, shortCoordinate } from '@core/coords'
-import { changesSince, labelOf, takeRevision, type DotChange } from '@core/ops'
-import type { Revision, Show } from '@core/types'
+import { shortCoordinate } from '@core/coords'
+import { labelOf, takeRevision } from '@core/ops'
+import type { DrillSet, PerformerId, Revision, Show } from '@core/types'
 import { plural } from '@core/words'
 import { openBackup } from '@app/state/documents'
 import { useSettings } from '@app/state/settings'
 import { useStore } from '@app/state/store'
 import { Button, MenuButton } from '@app/ui/kit'
 import { undoThis } from '@app/state/undo'
+import { strideLabel } from '@share/phrases'
+import { isSame } from '@share/versions'
+import { changedSince, makeSheet, ownWords, type Changes, type Dot, type Sheet } from '@share/words'
 import { focusOn, useSettledShow } from './actions'
 import { Block } from './parts'
 
@@ -54,26 +57,30 @@ function Mark({ show }: { show: Show }): ReactNode {
 
 function Version({ show, rev }: { show: Show; rev: Revision }): ReactNode {
   const [open, setOpen] = useState(false)
-  const changes = useMemo(() => changesSince(show, rev), [show, rev])
-  const lengths = useMemo(() => lengthChanges(show, rev), [show, rev])
+  const rounding = useSettings((s) => s.rounding)
+  const { sheet, changes } = useMemo(() => {
+    const sheet = makeSheet(show, rounding)
+    return { sheet, changes: changedSince(sheet, rev) }
+  }, [show, rev, rounding])
+  const same = useMemo(() => isSame(show, rev), [show, rev])
   const gone = rev.performers.filter((p) => !show.performers.some((q) => q.id === p.id)).length
-  const people = new Set(changes.map((c) => c.performerId)).size
-  const same = !changes.length && !lengths.length && !gone
+  const need = changes.people.size
+  const moved = JSON.stringify(rev.field) !== JSON.stringify(show.field)
   const apply = useStore.getState().apply
   return (
     <Block title={rev.name} aside={when(rev.date)}>
       <div className="line">
         <p className="quiet-text grow">
           {same ? 'Nothing has changed since.' : [
-            changes.length ? `${plural(changes.length, 'dot')} changed for ${plural(people, 'person', 'people')}` : 'No dots changed',
-            lengths.length ? `${plural(lengths.length, 'set')} with new counts` : '',
-            gone ? `${plural(gone, 'person', 'people')} no longer in the show` : '',
-          ].filter(Boolean).join(', ') + '.'}
+            need ? `${plural(need, 'person needs', 'people need')} a new sheet` : 'Nobody needs a new sheet',
+            gone ? `${plural(gone, 'person is', 'people are')} no longer in the show` : '',
+            moved ? `The field was ${rev.field.name}` : '',
+          ].filter(Boolean).join('. ') + '.'}
         </p>
         <MenuButton label={`More for ${rev.name}`} icon="more" items={[
           { label: 'Go back to this version', icon: 'history', disabled: same, run: () => {
-            apply(`Go back to ${rev.name}`, (s) => restoreRevision(s, rev))
-            useStore.getState().toast(`The drill is back to ${rev.name}. Undo brings your later work back.`, 'good', undoThis())
+            apply(`Go back to ${rev.name}`, (s) => restoreRevision(s, rev), { exact: true })
+            useStore.getState().toast(`The drill is back to ${rev.name}${moved ? `, and so is the field: ${rev.field.name}` : ''}. Undo brings your later work back.`, 'good', undoThis())
           } },
           { label: 'Delete this version', icon: 'trash', danger: true, run: () => {
             apply('Delete version', (s) => ({ ...s, revisions: s.revisions.filter((r) => r.id !== rev.id) }))
@@ -81,63 +88,84 @@ function Version({ show, rev }: { show: Show; rev: Revision }): ReactNode {
           } },
         ]} />
       </div>
-      {!same && <Button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide changes' : 'See what changed'}</Button>}
-      {open && !same && <Changes show={show} changes={changes} lengths={lengths} />}
+      {need > 0 && (
+        <div className="wrap">
+          <Button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide changes' : 'See what changed'}</Button>
+          <Button icon="print" onClick={() => useStore.getState().setUi({ dialog: { kind: 'export', props: { changedSince: rev.id } } })}>Print only those</Button>
+        </div>
+      )}
+      {open && need > 0 && <ChangeList sheet={sheet} changes={changes} />}
     </Block>
   )
 }
 
-interface LengthChange { setId: string; text: string }
+const length = (s: DrillSet): string => `${plural(s.counts, 'count')}${s.hold ? ` and hold ${s.hold}` : ''}`
 
-/** Counts are printed on cards too, so a longer set matters as much as a moved dot. */
-function lengthChanges(show: Show, rev: Revision): LengthChange[] {
-  const old = new Map(rev.sets.map((s) => [s.id, s]))
-  return show.sets.flatMap((s) => {
-    const was = old.get(s.id)
-    if (!was || (was.counts === s.counts && was.hold === s.hold)) return []
-    const say = (x: { counts: number; hold: number }): string => `${x.counts}${x.hold ? ` and hold ${x.hold}` : ''}`
-    return [{ setId: s.id, text: `${say(was)} counts, now ${say(s)}` }]
-  })
+/** What differs for this one person: the dot if that moved, otherwise the first other thing their sheet says. */
+function difference(before: Dot | undefined, after: Dot, was: Show, now: Show): [string, string] | null {
+  if (!before) return ['not in this set', shortCoordinate(after.spot)]
+  const [old, own] = [ownWords(before, was), ownWords(after, now)]
+  if (old[0] !== own[0] || old[1] !== own[1]) return [shortCoordinate(before.spot), shortCoordinate(after.spot)]
+  if (before.facing !== after.facing) return [before.facing ?? 'No turn', after.facing ?? 'No turn']
+  if (before.how.join() !== after.how.join()) return [before.how.join('. ') || 'Straight there', after.how.join('. ') || 'Straight there']
+  // New counts change everyone's step. The line above the list has said so already.
+  if (before.set.counts !== after.set.counts || old.join() === own.join()) return null
+  const [a, b] = [before, after].map((d) => strideLabel(d.step))
+  return a === b ? ['Same dot', 'a new spot halfway'] : [a!, `${b!}, same dot`]
 }
 
-function Changes({ show, changes, lengths }: { show: Show; changes: DotChange[]; lengths: LengthChange[] }): ReactNode {
-  const rounding = useSettings((s) => s.rounding)
-  const people = useMemo(() => new Map(show.performers.map((p) => [p.id, p])), [show.performers])
-  const order = [...show.sets.map((s) => s.id), ...new Set(changes.filter((c) => !show.sets.some((s) => s.id === c.setId)).map((c) => c.setId))]
-  const bySet = new Map<string, DotChange[]>()
-  for (const c of changes) bySet.set(c.setId, [...(bySet.get(c.setId) ?? []), c])
-  const say = (p: DotChange['before'], none: string): string => (p ? shortCoordinate(coordinateOf(p, show.field, rounding)) : none)
+function ChangeList({ sheet, changes }: { sheet: Sheet; changes: Changes }): ReactNode {
+  const { show } = sheet
+  const { since } = changes
+  const was = useMemo(() => ({ ...show, field: since.field, sets: since.sets, performers: since.performers }), [show, since])
+  const old = new Map(since.sets.map((s) => [s.id, s]))
+  const oldLabels = new Map(since.performers.map((p) => [p.id, labelOf(was, p)]))
+  const renamed = sheet.people.filter((p) => oldLabels.has(p.id) && oldLabels.get(p.id) !== p.label)
   return (
     <div className="sp-changes">
-      {order.map((id) => {
-        const list = bySet.get(id) ?? []
-        const longer = lengths.find((l) => l.setId === id)
-        if (!list.length && !longer) return null
-        const at = show.sets.findIndex((s) => s.id === id)
-        const isNew = list.length > 0 && list.every((c) => !c.before)
-        const name = `Set ${show.sets[at]?.name ?? list[0]!.setName}`
+      {renamed.length > 0 && (
+        <details>
+          <summary><b>New labels</b> {plural(renamed.length, 'person', 'people')}</summary>
+          <ul className="sp-list">{renamed.map((p) => <Changed key={p.id} label={p.label} ids={[p.id]} was={oldLabels.get(p.id)!} now={p.label} />)}</ul>
+        </details>
+      )}
+      {show.sets.map((set, at) => {
+        const people = sheet.people.filter((p) => changes.sets.get(p.id)?.has(set.id))
+        if (!people.length) return null
+        const before = old.get(set.id)
+        const rows = before ? people.flatMap((p) => {
+          const words = difference(changes.was(p.id, set.id), sheet.dots(p.id)[at]!, was, show)
+          return words ? [{ id: p.id, label: p.label, words }] : []
+        }) : []
+        const told = !before ? 'is new' : [
+          before.name !== set.name && `was set ${before.name}`,
+          (before.counts !== set.counts || before.hold !== set.hold) && `${length(before)}, now ${length(set)}`,
+          rows.length > 0 && plural(rows.length, 'person', 'people'),
+        ].filter(Boolean).join(', ')
         return (
-          <details key={id}>
-            <summary>
-              <b>{name}</b> {at < 0 ? 'was removed' : isNew ? 'is new' : [list.length ? plural(list.length, 'dot') : '', longer?.text ?? ''].filter(Boolean).join(', ')}
-            </summary>
-            {at >= 0 && list.length > 0 && <Button onClick={() => { useStore.getState().goToSet(at); focusOn(list.map((c) => c.performerId)) }}>{`Show ${list.length === 1 ? 'them' : `these ${list.length}`} on the field`}</Button>}
-            {!isNew && at >= 0 && (
-              <ul className="sp-list">
-                {list.map((c) => (
-                  <li key={c.performerId}>
-                    <button type="button" className="sp-change" onClick={() => { useStore.getState().goToSet(at); focusOn([c.performerId]) }}>
-                      <b>{people.has(c.performerId) ? labelOf(show, people.get(c.performerId)!) : '?'}</b>
-                      <span><s>{say(c.before, 'not in the show')}</s><span className="visually-hidden"> is now </span><span>{say(c.after, 'gone')}</span></span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <details key={set.id}>
+            <summary><b>Set {set.name}</b> {told}</summary>
+            {rows.length > 0 && <Button onClick={() => { useStore.getState().goToSet(at); focusOn(rows.map((r) => r.id)) }}>{`Show ${rows.length === 1 ? 'them' : `these ${rows.length}`} on the field`}</Button>}
+            {rows.length > 0 && <ul className="sp-list">{rows.map((r) => <Changed key={r.id} label={r.label} ids={[r.id]} at={at} was={r.words[0]} now={r.words[1]} />)}</ul>}
           </details>
         )
       })}
+      {changes.removed.length > 0 && <p className="quiet-text">{changes.removed.length === 1 ? `Set ${changes.removed[0]} was removed.` : `Sets ${changes.removed.join(', ')} were removed.`}</p>}
     </div>
+  )
+}
+
+function Changed({ label, ids, at, was, now }: { label: string; ids: PerformerId[]; at?: number; was: string; now: string }): ReactNode {
+  return (
+    <li>
+      <button type="button" className="sp-change" onClick={() => {
+        if (at !== undefined) useStore.getState().goToSet(at)
+        focusOn(ids)
+      }}>
+        <b>{label}</b>
+        <span><s>{was}</s><span className="visually-hidden"> is now </span><span>{now}</span></span>
+      </button>
+    </li>
   )
 }
 
@@ -155,7 +183,7 @@ function EarlierSaves(): ReactNode {
   }, [path, saved])
   return (
     <Block title="Earlier saves of this file" fold startOpen aside={list?.length ? String(list.length) : undefined}>
-      {!path ? <p className="quiet-text">Save the show once, and the last 20 saves are kept here.</p>
+      {!path ? <p className="quiet-text">Save the show once. After that, the last 10 saves are kept here, and the last one of each day for 30 days.</p>
         : !list ? <p className="quiet-text">Looking</p>
         : !list.length ? <p className="quiet-text">Nothing yet. Each time you save, the save before it is kept here.</p>
         : (

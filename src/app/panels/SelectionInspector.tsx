@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { loadOf, setTiming, spaceApart } from '@core/arrange'
-import { reassignSet, type AssignMode } from '@core/assign'
-import { problemsInto } from '@core/checks'
+import type { AssignMode } from '@core/assign'
+import { allTheWalking, bestPaths, pairsTooClose } from '@core/fixes'
 import { coordinateOf, describeX, describeY, pointOf, references, type Coordinate } from '@core/coords'
 import { yardLines } from '@core/field'
 import { centroid } from '@core/geometry'
 import { compileShow } from '@core/motion'
 import * as ops from '@core/ops'
-import { gapsBetween } from '@core/rows'
+import { gapsBetween, readRow } from '@core/rows'
 import type { PerformerId, Pt, Show } from '@core/types'
 import { directionWords, peopleWords, plural, sharedHeading, stepsWords, strideWords, tidy } from '@core/words'
 import { run } from '@app/state/commands'
@@ -81,13 +81,17 @@ function Spot({ show, index, id }: { show: Show; index: number; id: PerformerId 
   }
   const off = Math.abs(printed.xSteps - c.xSteps) > 0.011 || Math.abs(printed.ySteps - c.ySteps) > 0.011
 
+  const span = compileShow(show).spans[index]!
+  const passing = useStore((s) => (s.setIndex === index && s.count > span.start + 1e-6 && s.count < span.arrive - 1e-6 ? s.count : null))
+  const now = passing === null ? null : coordinateOf(compileShow(show).at(id, passing), field, rounding)
   return (
     <div className="sp-spot">
+      {now && <p className="sp-passing">On count {Math.floor(passing! - span.start)} of the move: {describeX(now, field)}, {describeY(now)}. Below is the dot in set {show.sets[index]!.name}.</p>}
       <Segmented label="Side of the field" value={c.side === 0 ? 'on' : String(side)} onChange={(v) => change({ side: v === '1' ? 1 : 2 })} options={[{ value: '1', label: 'Side 1' }, ...(c.side === 0 ? [{ value: 'on', label: field.kind === 'floor' ? 'On center' : `On the ${middle.yard}` }] : []), { value: '2', label: 'Side 2' }]} />
       <div className="sp-spot-row">
         <NumberInput label={field.kind === 'floor' ? 'Steps from the reference line' : 'Steps from the yard line'} unit="steps" value={c.xSteps} min={0} max={200} step={0.5} onChange={(v) => change({ xSteps: v })} />
         <Select label="Inside or outside" value={atMiddle ? 'outside' : xDir} disabled={atMiddle} options={[{ value: 'inside', label: 'inside' }, { value: 'outside', label: 'outside' }]} onChange={(v) => change({ xDir: v })} />
-        <Select label={field.kind === 'floor' ? 'Reference line' : 'Yard line'} value={c.line} options={lines.map((l) => ({ value: lineOf(l), label: field.kind === 'floor' ? (l.x ? `${l.x}-step line` : 'center line') : `the ${l.yard}` }))} onChange={(v) => change({ line: v })} />
+        <Select label={field.kind === 'floor' ? 'Reference line' : 'Yard line'} value={c.line} options={lines.map((l) => ({ value: lineOf(l), label: field.kind === 'floor' ? (l.x ? `${l.x}-step line` : 'center line') : l.yard ? `the ${l.yard}` : 'the goal line' }))} onChange={(v) => change({ line: v })} />
       </div>
       <div className="sp-spot-row">
         <NumberInput label={field.kind === 'floor' ? 'Steps from the edge' : 'Steps from the hash or side line'} unit="steps" value={c.ySteps} min={0} max={200} step={0.5} onChange={(v) => change({ ySteps: v })} />
@@ -114,7 +118,9 @@ function Group({ show, index, ids }: Props): ReactNode {
   const set = show.sets[index]!
   const points = ids.map((id) => set.positions[id]!)
   const gaps = useMemo(() => gapsBetween(ids.map((id) => set.positions[id]!))!, [set.positions, ids])
-  const uneven = gaps.max - gaps.min > Math.max(0.3, gaps.typical * 0.12)
+  // In a crowd or several rows at once, one wide gap is no mistake.
+  const inRow = useMemo(() => !!readRow(ids.map((id) => set.positions[id]!)), [set.positions, ids])
+  const uneven = inRow && gaps.max - gaps.min > Math.max(0.3, gaps.typical * 0.12)
   const [turn, setTurn] = useState(15)
   const [size, setSize] = useState(110)
   const c = centroid(points)
@@ -130,12 +136,12 @@ function Group({ show, index, ids }: Props): ReactNode {
       </div>
       <div className="sp-row">
         <Field label="Steps apart"><NumberInput label="Steps apart" value={gaps.typical} min={0.25} max={40} step={0.5} onChange={(v) => editSpots('Space apart', (s, i) => spaceApart(s, i, ids, v), 'space')} /></Field>
-        <Button disabled={!uneven} onClick={() => editSpots('Even out gaps', (s, i) => spaceApart(s, i, ids, Math.round(gaps.typical * 4) / 4))}>Even out gaps</Button>
+        <Button icon="spread" disabled={ids.length < 3 || (inRow && !uneven)} title="Makes the gaps equal along the line or arc. The two ends stay put." onClick={() => run('arrange.distribute')}>Spread evenly</Button>
       </div>
       <div className="sp-grid2">
-        <Button icon="spread" disabled={ids.length < 3} onClick={() => run('arrange.distribute')}>Spread in a line</Button>
+        <Button icon="line" disabled={ids.length < 3} title="Brings everyone onto one straight line between the two ends" onClick={() => run('arrange.straighten')}>Straighten</Button>
         <Button icon="block" onClick={() => run('arrange.cover')}>Cover and dress</Button>
-        <Button disabled={stacks('x')} title={stacks('x') ? 'Some would stand on the same spot' : undefined} onClick={() => run('arrange.alignY')}>Line up across</Button>
+        <Button disabled={stacks('x')} title={stacks('x') ? 'Some would stand on the same spot' : undefined} onClick={() => run('arrange.alignY')}>Line up side to side</Button>
         <Button disabled={stacks('y')} title={stacks('y') ? 'Some would stand on the same spot' : undefined} onClick={() => run('arrange.alignX')}>Line up front to back</Button>
         <Button icon="mirror" onClick={() => run('arrange.mirror')}>{show.field.kind === 'floor' ? 'Mirror over center' : `Mirror over the ${yardLines(show.field).find((l) => l.x === 0)?.yard ?? 50}`}</Button>
         <Button onClick={() => editSpots('Flip', (s, i) => ops.mirrorSelection(s, i, ids, c.x))}>Flip in place</Button>
@@ -191,13 +197,11 @@ const MODES: { value: AssignMode; label: string; help: string }[] = [
   { value: 'order', label: 'Keep neighbors', help: 'People stay beside the people they stood beside.' },
 ]
 
-interface Cost { walk: number; step: number; hits: number; nextStep: number; nextHits: number }
+interface Cost { walk: number; total: number; step: number; hits: number; nextStep: number; nextHits: number }
 const costOf = (show: Show, index: number, ids: PerformerId[]): Cost => {
-  const chosen = new Set(ids)
-  const hits = (i: number): number => problemsInto(show, i).filter((p) => (p.kind === 'collision' || p.kind === 'sameSpot') && p.performerIds.some((id) => chosen.has(id))).length
   const into = loadOf(show, index, ids)
   const out = index + 1 < show.sets.length ? loadOf(show, index + 1, ids) : null
-  return { walk: into.farthest, step: into.biggestStep, hits: hits(index), nextStep: out?.biggestStep ?? Infinity, nextHits: out ? hits(index + 1) : 0 }
+  return { walk: into.farthest, total: allTheWalking(show, index, ids), step: into.biggestStep, hits: pairsTooClose(show, index, ids), nextStep: out?.biggestStep ?? Infinity, nextHits: pairsTooClose(show, index + 1, ids) }
 }
 
 function EasiestPaths({ index, ids }: { index: number; ids: PerformerId[] }): ReactNode {
@@ -215,7 +219,7 @@ function Paths({ index, ids }: { index: number; ids: PerformerId[] }): ReactNode
     // Large groups take a moment to match up, so the panel paints first.
     const timer = window.setTimeout(() => {
       if (!show.sets[index]) return
-      const next = reassignSet(show, index, ids, { mode, withinSections: within, onward: onward && later })
+      const next = bestPaths(show, index, ids, { mode, withinSections: within, onward: onward && later })
       setPlan({ base: show, next, before: costOf(show, index, ids), after: costOf(next, index, ids) })
     }, 40)
     return () => window.clearTimeout(timer)
@@ -236,6 +240,7 @@ function Paths({ index, ids }: { index: number; ids: PerformerId[] }): ReactNode
         <table className="sp-compare">
           <thead><tr><td /><th scope="col">Now</th><th scope="col">After</th></tr></thead>
           <tbody>
+            {mode === 'smooth' && row('Walking in all', stepsWords(Math.round(plan.before.total)), stepsWords(Math.round(plan.after.total)), plan.before.total - plan.after.total)}
             {row('Longest walk', stepsWords(Math.round(plan.before.walk * 10) / 10), stepsWords(Math.round(plan.after.walk * 10) / 10), plan.before.walk - plan.after.walk)}
             {row('Biggest step', strideWords(plan.before.step), strideWords(plan.after.step), plan.after.step - plan.before.step || 0)}
             {row('Pairs too close', plan.before.hits, plan.after.hits, plan.before.hits - plan.after.hits)}
@@ -249,9 +254,10 @@ function Paths({ index, ids }: { index: number; ids: PerformerId[] }): ReactNode
           </tbody>
         </table>
       )}
-      <Button look="primary" icon="shuffle" wide disabled={!plan || same} onClick={() => plan && editSpots('Find the easiest paths', (s, i) => reassignSet(s, i, ids, { mode, withinSections: within, onward: onward && later }))}>
+      <Button look="primary" icon="shuffle" wide disabled={!plan || same} onClick={() => plan && editSpots('Find the easiest paths', (s, i) => bestPaths(s, i, ids, { mode, withinSections: within, onward: onward && later }))}>
         {!plan ? 'Working it out' : same ? 'Already the easiest paths' : 'Use these paths'}
       </Button>
+      {same && within && plan.before.hits > 0 && <p className="quiet-text">Trading inside a section cannot clear the {plural(plan.before.hits, 'pair')} left. Turn off “Only trade within a section” to try more.</p>}
     </>
   )
 }

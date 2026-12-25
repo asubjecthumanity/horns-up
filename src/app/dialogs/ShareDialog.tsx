@@ -36,6 +36,7 @@ function Sharing({ show, onClose, changedSince: asked }: { show: Show; onClose: 
   const people = useMemo(() => peopleOf(show, who, selection), [show, who, selection])
   const named = show.performers.some((p) => p.name?.trim())
   const anyNotes = show.sets.some((s) => s.notes.length)
+  const sendsNotes = anyNotes && book.notes
 
   const make = useCallback((sound?: BookMusic): string => {
     const sheet = makeSheet(show, rounding)
@@ -71,12 +72,15 @@ function Sharing({ show, onClose, changedSince: asked }: { show: Show; onClose: 
           <p>Everyone’s dots in one file that opens in any phone’s browser. It needs no app, no account and no signal on the practice field.</p>
           <ol className="sh-steps">
             <li><strong>Save the file</strong>Pick what goes in it here, then save.</li>
-            <li><strong>Send it</strong>Post it on your class page, email it, or AirDrop it. The same file works for everyone.</li>
+            <li><strong>Send it</strong>Post it on your class page, email it to the band, or AirDrop it. The same file works for everyone.</li>
             <li><strong>They find their name</strong>The phone remembers it, along with any notes they write.</li>
           </ol>
           <WhoPicker label="Who is in it" show={show} who={who} onChange={setWho} />
-          {named && <Toggle label="Names" help="Turn off to list labels only, for a page anyone can open" on={book.names} onChange={(names) => choose('book', { names })} />}
-          {anyNotes && <Toggle label="Your notes" help="Each person gets only the notes meant for them" on={book.notes} onChange={(on) => choose('book', { notes: on })} />}
+          {named && <Toggle label="Names" help="Turn off to list labels only, such as T4" on={book.names} onChange={(names) => choose('book', { names })} />}
+          <p>{named && book.names
+            ? <><strong>This one file holds the name{sendsNotes ? ', dots and notes' : ' and dots'} of everyone in it.</strong> Anyone who gets it can open anyone’s page, so post it where only the band can see it.</>
+            : <>Anyone who gets this file can open anyone’s page{named ? ', but sees labels, not names' : ''}.</>}</p>
+          {anyNotes && <Toggle label="Set notes" help={`Each page shows the notes for that person, but all of them are in the file${sendsNotes && named && !book.names ? ', with any names you wrote in them' : ''}`} on={book.notes} onChange={(on) => choose('book', { notes: on })} />}
           {music && <Toggle label="Music" help={`So they can march to the recording. Adds ${fileSize(music.data.length * 1.34)}`} on={book.music} onChange={(on) => choose('book', { music: on })} />}
           {withMusic && size > HARD_TO_EMAIL && <p className="sh-warn"><Icon name="flag" size={16} /><span>This file is too big for most school email. Post it on a class page, or leave the music out.</span></p>}
           {show.revisions.length > 0 && (

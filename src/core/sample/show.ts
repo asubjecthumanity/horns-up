@@ -32,7 +32,7 @@ const chevron = (y: number, dx: number, dy: number): Pt[] => mirrored([0, 1, 2, 
 const toward = (c: Pt) => (p: Pt): number => (Math.atan2(c.x - p.x, p.y - c.y) * 180) / Math.PI
 
 export function sampleShow(): Show {
-  const d = new Pen(hireBand(newShow({ title: 'Sample show', ensemble: 'Harbor High School Band' })))
+  const d = new Pen(hireBand(newShow({ title: 'Beacon', ensemble: 'Harbor High School Band' })))
   d.show = {
     ...d.show,
     designer: APP_NAME,
@@ -118,7 +118,7 @@ export function sampleShow(): Show {
 
   // 5: the woodwinds run round their ring and close the shutter to a narrow window
   d.set(16)
-  const ringPath = (side: number): Pt[] => [36, 28, 22, 18].map((a) => ring(lamp, 36, side * a))
+  const ringPath = (side: number): Pt[] => [44, 36, 28, 22, 18].map((a) => ring(lamp, 36, side * a))
   d.move({ kind: 'follow', performerIds: woodsL, path: ringPath(-1), smooth: true })
   d.move({ kind: 'follow', performerIds: woodsR, path: ringPath(1), smooth: true })
   d.form('arc', sweep(lamp, 44, -58, 58), guard, {}, 'given')

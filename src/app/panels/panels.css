@@ -68,6 +68,7 @@
 .sp-spot-row .number.has-unit .input { padding-right: 52px; }
 .sp .number.has-unit .unit { right: 21px; }
 
+.sp-passing { padding: var(--s2) var(--s3); border-radius: var(--r-s); background: var(--now-soft); font-size: var(--t-s); }
 .sp-gaps { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--line); border-radius: var(--r-s); }
 .sp-gaps > div { display: grid; padding: 5px 10px; }
 .sp-gaps > div + div { border-left: 1px solid var(--line); }
@@ -145,7 +146,11 @@
 .sp-coach .sp-more { padding-left: 0; }
 .sp-more:hover { text-decoration: underline; text-underline-offset: 2px; }
 .sp-nested { max-height: 260px; margin: 4px 0 0 14px; padding: 1px; overflow: auto; }
-.sp-fixes { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 4px 14px; }
+.sp-fixes { display: grid; justify-items: start; gap: var(--s2); padding: 6px 0 4px 14px; }
+.sp-fix { display: grid; justify-items: start; gap: 4px; }
+.sp-fix b { font-weight: 640; }
+.sp-fixes > p:empty { display: none; }
+.sp-fixes > .btn.quiet { margin-left: -8px; color: var(--ink-2); }
 .sp-limit { width: 104px; }
 
 .sp-coach { display: grid; gap: 4px; }

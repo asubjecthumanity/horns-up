@@ -9,9 +9,11 @@ import { describeProblem, listWords, plural, sectionNoun, stepsWords } from '@co
 import { PersonPicker, personText } from '@app/people/PersonPicker'
 import { ShowPicture } from '@app/people/ShowPicture'
 import { SymbolMark } from '@app/people/SymbolMark'
+import { useSettings } from '@app/state/settings'
 import { useStore } from '@app/state/store'
 import { Button, Dialog, Field, IconButton, NumberInput, Segmented, Select } from '@app/ui/kit'
 import { Icon } from '@app/ui/Icon'
+import { changedSince, makeSheet } from '@share/words'
 import { RewritePicture } from './rewrite/RewritePicture'
 import { SetStrip } from './rewrite/SetStrip'
 import './rewrite/rewrite.css'
@@ -25,6 +27,9 @@ const MODES: { value: Mode; label: string }[] = [
   { value: 'switch', label: 'Switched' },
   { value: 'trade', label: 'Trading' },
 ]
+
+/** The same words as the buttons in the People tab, for as long as nobody has been chosen. */
+const TITLES: Record<Mode, string> = { leave: 'Someone left', join: 'Someone joined', switch: 'Switched instrument', trade: 'Trade spots' }
 
 interface Form {
   leaving: PerformerId[]
@@ -49,7 +54,7 @@ export function RewriteDialog({ onClose, performerIds = [], mode: first = 'leave
   const [setIndex, setSetIndex] = useState(() => useStore.getState().setIndex)
   const [view, setView] = useState<'before' | 'after'>('after')
   const [zoom, setZoom] = useState<'changes' | 'field'>('changes')
-  const [done, setDone] = useState<{ plan: RewritePlan; revisionId: Id; title: string; was: string } | null>(null)
+  const [done, setDone] = useState<{ revisionId: Id; title: string; was: string } | null>(null)
   const here = setIndex
 
   const patch = (p: Partial<Form>): void => {
@@ -74,13 +79,14 @@ export function RewriteDialog({ onClose, performerIds = [], mode: first = 'leave
     const title = sentence(describeSituation(show, situation))
     const was = `Before ${describeSituation(show, situation, 'past')}`
     let revisionId = ''
-    useStore.getState().apply(`Rewrite: ${title}`, (now) => {
+    // The plan shown is the plan applied: sets it leaves alone stay exactly as they are.
+    useStore.getState().apply(title, (now) => {
       const marked = takeRevision(now, was)
       revisionId = marked.revisions.at(-1)!.id
       return { ...plan.show, revisions: marked.revisions }
-    })
+    }, { exact: true })
     useStore.getState().select(plan.people)
-    setDone({ plan, revisionId, title, was })
+    setDone({ revisionId, title, was })
   }
 
   // Start on the answer when we know who, and on the question when we don't. The close button is nobody's first choice.
@@ -97,7 +103,7 @@ export function RewriteDialog({ onClose, performerIds = [], mode: first = 'leave
 
   return (
     <Dialog
-      title={situation ? sentence(describeSituation(show, situation)) : 'Rewrite guide'}
+      title={situation ? sentence(describeSituation(show, situation)) : TITLES[mode]}
       onClose={onClose}
       width="min(96vw, 1360px)"
       foot={
@@ -299,11 +305,11 @@ function optionName(show: Show, s: Situation, option: Option): { title: string; 
         : { title: 'Close up', how: 'Lines slide in, rings and curves even out, files move up one.' }
     case 'hole':
       return s.kind === 'switch'
-        ? { title: `Stand with the ${into}, leave the hole`, how: 'They fall in at the end of a line. Nobody else moves.' }
+        ? { title: `Stand with the ${into}, leave the hole`, how: 'They fall in at the end of a line, and their old spot stays empty.' }
         : { title: many ? 'Leave the holes' : 'Leave the hole', how: `Nobody moves. The ${many ? 'spots stay' : 'spot stays'} in the drill for someone new.` }
     case 'spot': {
       const spots = s.kind === 'join' ? s.spots : s.kind === 'switch' && s.spot ? [s.spot] : []
-      return { title: `Take the open ${spots.length > 1 ? 'spots' : 'spot'} ${listWords(spots.slice(0, 4).map((id) => tag(show, id)))}`, how: 'They learn dots that are already written. Nobody else moves.' }
+      return { title: `Take the open ${spots.length > 1 ? 'spots' : 'spot'} ${listWords(spots.slice(0, 4).map((id) => tag(show, id)))}`, how: `They learn dots that are already written. ${s.kind === 'switch' ? 'Their old line closes up.' : 'Nobody else moves.'}` }
     }
     case 'end':
       return { title: `Fall in at the end of the line`, how: 'Lines get one longer. Blocks take them at the back.' }
@@ -545,10 +551,13 @@ function SetWords({ show, plan, set, situation }: { show: Show; plan: RewritePla
 
 // ───────────────────────── Afterwards
 
-function Applied({ plan, revisionId, title, was, onClose }: { plan: RewritePlan; revisionId: Id; title: string; was: string; onClose: () => void }): ReactNode {
-  const { show } = plan
+function Applied({ revisionId, title, was, onClose }: { revisionId: Id; title: string; was: string; onClose: () => void }): ReactNode {
+  const [show] = useState(() => useStore.getState().show)
+  const rounding = useSettings((s) => s.rounding)
   const setUi = useStore((s) => s.setUi)
-  const people = plan.people.map((id) => show.performers.find((p) => p.id === id)!)
+  // The same list the changed cards are printed from, one button further on.
+  const changes = useMemo(() => changedSince(makeSheet(show, rounding), show.revisions.find((r) => r.id === revisionId)!), [show, rounding, revisionId])
+  const people = show.performers.filter((p) => changes.people.has(p.id))
   const sections = new Map(show.sections.map((s) => [s.id, s]))
   const open = (kind: string): void => setUi({ dialog: { kind, props: { changedSince: revisionId } } })
   return (
@@ -574,13 +583,13 @@ function Applied({ plan, revisionId, title, was, onClose }: { plan: RewritePlan;
             <ul className="rw-cards">
               {people.map((p) => {
                 const s = sections.get(p.sectionId)
-                const sets = plan.sets.filter((x) => x.moves.some((m) => m.id === p.id && m.to)).length
+                const sets = changes.sets.get(p.id)?.size
                 return (
                   <li key={p.id}>
                     <SymbolMark symbol={s?.symbol ?? 'circle'} color={s?.color ?? '#555555'} />
                     <strong>{labelOf(show, p)}</strong>
                     <span className="truncate">{p.name ?? s?.name}</span>
-                    <span className="quiet-text">{sets ? plural(sets, 'new dot') : 'New label, same dots'}</span>
+                    <span className="quiet-text">{sets ? `Changed in ${plural(sets, 'set')}` : 'New label, same dots'}</span>
                   </li>
                 )
               })}

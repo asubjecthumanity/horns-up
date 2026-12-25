@@ -1,11 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SECTION_LIBRARY } from '@core/create'
+import { rosterSections } from '@core/roster'
 import { FIELD_PRESETS } from '@core/field'
 import { BANDS, headcount, PICTURES, sectionsFrom, startShow, type Instrumentation, type Picture, type StartOptions } from '@core/starts'
 import type { Section, Show } from '@core/types'
 import { plural } from '@core/words'
 import { chartTheme } from '@app/chart/theme'
-import { RosterReader, type Reading } from '@app/people/RosterReader'
+import { EMPTY, goToSection, RosterReader, type Reading } from '@app/people/RosterReader'
 import { ShowPicture } from '@app/people/ShowPicture'
 import { SymbolMark } from '@app/people/SymbolMark'
 import { useSettings } from '@app/state/settings'
@@ -26,15 +27,16 @@ export function NewShowDialog({ onClose }: { onClose: () => void }): ReactNode {
   const [preset, setPreset] = useState<PresetId>('highSchool')
   const [source, setSource] = useState<'counts' | 'roster'>('counts')
   const [counts, setCounts] = useState<Instrumentation>(medium.counts)
-  const [reading, setReading] = useState<Reading>({ entries: [], map: {} })
+  const [reading, setReading] = useState<Reading>(EMPTY)
   const [picture, setPicture] = useState<Picture>('arcs')
   const [bpm, setBpm] = useState(144)
   const [sets, setSets] = useState(8)
   const [each, setEach] = useState(16)
 
-  const sections = useMemo(() => (source === 'counts' ? sectionsFrom(counts) : sectionsOf(reading)), [source, counts, reading])
+  const sections = useMemo(() => (source === 'counts' ? sectionsFrom(counts) : rosterSections(reading.entries, reading.map)), [source, counts, reading])
   const total = sections.reduce((n, s) => n + s.count, 0)
   const lost = source === 'roster' ? reading.entries.length - total : 0
+  const open = source === 'roster' ? reading.check.length : 0
   const base = useMemo((): Omit<StartOptions, 'picture'> => ({ title: '', ensemble: '', field: FIELD_PRESETS[preset], bpm: 144, sections, sets: 1, countsPerSet: 16 }), [preset, sections])
   // Drawing the pictures may lag behind fast typing; the numbers never do.
   const late = useDeferredValue(base)
@@ -62,9 +64,12 @@ export function NewShowDialog({ onClose }: { onClose: () => void }): ReactNode {
       width="min(94vw, 1100px)"
       foot={
         <>
-          <span className="left quiet-text" role="status">
-            {total ? `${plural(total, 'person', 'people')}, ${plural(sets, 'set')}${sets > 1 ? `, about ${seconds < 90 ? plural(seconds, 'second') : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`} of music` : ''}.` : 'You can add people later.'}
-            {' All of this can change later.'}
+          <span className="left quiet-text ns-sum" role="status">
+            {lost > 0 && <strong className="ns-lost">{plural(total, 'person', 'people')}, {lost} left out.</strong>}
+            {!lost && open > 0 && <strong className="ns-lost">{plural(open, 'section')} to check.</strong>}
+            {(lost > 0 || open > 0) && <Button look="quiet" onClick={() => goToSection(lost ? 'lost' : 'open')}>Show {lost + open === 1 ? 'it' : 'them'}</Button>}
+            {total ? `${lost ? '' : `${plural(total, 'person', 'people')}, `}${plural(sets, 'set')}${sets > 1 ? `, about ${seconds < 90 ? plural(seconds, 'second') : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`} of music` : ''}.` : 'You can add people later.'}
+            {!lost && !open && ' All of this can change later.'}
           </span>
           <Button onClick={onClose}>Cancel</Button>
           <Button look="primary" onClick={create}>Create show</Button>
@@ -81,7 +86,7 @@ export function NewShowDialog({ onClose }: { onClose: () => void }): ReactNode {
             <Field label="Band or ensemble"><input className="input" value={ensemble} maxLength={120} placeholder="Can stay empty" onChange={(e) => setEnsemble(e.target.value)} /></Field>
           </div>
           <div className="ns-who">
-            <h3>{source === 'counts' ? `${total} ${total === 1 ? 'person' : 'people'}` : total ? `${plural(total, 'person', 'people')} from the roster` : 'From a roster'}</h3>
+            <h3>{source === 'counts' || total ? plural(total, 'person', 'people') : 'From a roster'}</h3>
             <Segmented label="Who is marching" value={source} onChange={setSource} options={[{ value: 'counts', label: 'Count sections' }, { value: 'roster', label: 'Paste a roster' }]} />
           </div>
           {source === 'counts' ? (
@@ -104,7 +109,6 @@ export function NewShowDialog({ onClose }: { onClose: () => void }): ReactNode {
           ) : (
             <div className="ns-roster">
               <RosterReader sections={NONE} onRead={setReading} />
-              {lost > 0 && <p className="quiet-text">{plural(lost, 'person', 'people')} will be left out until their section is matched.</p>}
             </div>
           )}
         </div>
@@ -131,16 +135,6 @@ export function NewShowDialog({ onClose }: { onClose: () => void }): ReactNode {
       </form>
     </Dialog>
   )
-}
-
-/** Names grouped under the sections they were matched to, in score order. */
-function sectionsOf({ entries, map }: Reading): StartOptions['sections'] {
-  const names = new Map<string, string[]>()
-  for (const e of entries) {
-    const code = map[e.section]?.replace(/^new:/, '')
-    if (code) names.set(code, [...(names.get(code) ?? []), e.name])
-  }
-  return SECTION_LIBRARY.filter((s) => names.has(s.code)).map((section) => ({ section, count: names.get(section.code)!.length, names: names.get(section.code) }))
 }
 
 function Thumb({ show }: { show: Show }): ReactNode {

@@ -112,9 +112,6 @@ describe('measures', () => {
     expect(m.measureAt(mixed, 22)).toEqual({ measure: 7, beat: 3, isDownbeat: false, beatsInMeasure: 3 })
     expect(m.measureAt(mixed, 29)).toEqual({ measure: 10, beat: 1, isDownbeat: true, beatsInMeasure: 3 })
     expect(m.measureAt(mixed, -1)).toMatchObject({ measure: 0, beat: 4 })
-    expect(m.countOfMeasure(mixed, 6)).toBe(18)
-    expect(m.countOfMeasure(mixed, 9)).toBe(26)
-    expect(m.countOfMeasure(mixed, 0)).toBeNull()
   })
   it('draws every barline once', () => {
     expect(m.measureLines(mixed, 26).map((l) => l.count)).toEqual([0, 4, 8, 12, 16, 18, 20, 23, 26])

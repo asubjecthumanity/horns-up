@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { FormKind, Id, Media, PerformerId, Pt, Show } from '@core/types'
 import { compileShow, setIndexAt } from '@core/motion'
+import { carryOn } from '@core/ops'
 
 export type Tool = 'select' | 'form' | 'follow' | 'gate' | 'measure' | 'ink' | 'hand' | 'prop'
 export type View = 'chart' | 'stands' | 'both'
@@ -63,7 +64,7 @@ export interface Ui {
 
 export interface Actions {
   /** One undoable edit. Edits sharing a `merge` key within a second fold into one undo step. */
-  apply: (label: string, edit: (show: Show) => Show, opts?: { merge?: string }) => void
+  apply: (label: string, edit: (show: Show) => Show, opts?: { merge?: string; /** The edit already says what every later set looks like. */ exact?: boolean }) => void
   /** Dragging: begin, preview any number of times from the starting show, then commit once. */
   beginGesture: (label: string) => void
   previewGesture: (edit: (base: Show) => Show) => void
@@ -132,6 +133,13 @@ const emptyDoc: Doc = {
   gesture: null,
 }
 
+/** Several edits in the undo list may do the same thing, so each names the set it was made in. */
+function labelled(label: string, before: Show, after: Show): string {
+  if (before.sets.length !== after.sets.length || before.performers !== after.performers) return label
+  const first = after.sets.findIndex((s, i) => s !== before.sets[i])
+  return first < 0 || (first === 0 && after.sets.every((s, i) => s !== before.sets[i]) && after.sets.length > 1) ? label : `${label} in set ${before.sets[first]!.name}`
+}
+
 /** Keeps the playhead, selection and chosen set valid after any change to the show. */
 function reconcile(show: Show, ui: Pick<Ui, 'setIndex' | 'count' | 'selection' | 'selectedFormId' | 'selectedMoveId' | 'selectedPropId'>, before?: Show): Partial<Ui> {
   const compiled = compileShow(show)
@@ -162,21 +170,24 @@ export const useStore = create<Store>((set, get) => ({
   ...initialUi,
 
   apply: (label, edit, opts) => {
+    // An edit from the keyboard in the middle of a drag comes after the drag, not instead of it.
+    get().endGesture()
     const s = get()
-    const show = edit(s.show)
-    if (show === s.show) return
+    const edited = edit(s.show)
+    if (edited === s.show) return
+    const show = opts?.exact ? edited : carryOn(s.show, edited)
     const now = Date.now()
     const merges = !!opts?.merge && opts.merge === mergeKey && now - mergeAt < 1000 && s.past.length > 0
     mergeKey = opts?.merge ?? null
     mergeAt = now
-    const past = merges ? s.past : [...s.past.slice(-HISTORY_LIMIT + 1), { show: s.show, label, at: now }]
+    const past = merges ? s.past : [...s.past.slice(-HISTORY_LIMIT + 1), { show: s.show, label: opts?.exact ? label : labelled(label, s.show, show), at: now }]
     set({ show, past, future: [], ...reconcile(show, s, s.show) })
   },
   beginGesture: (label) => set((s) => ({ gesture: { label, base: s.show } })),
   previewGesture: (edit) => {
     const s = get()
     if (!s.gesture) return
-    const show = edit(s.gesture.base)
+    const show = carryOn(s.gesture.base, edit(s.gesture.base))
     if (show !== s.show) set({ show, ...reconcile(show, s, s.show) })
   },
   endGesture: () => {
@@ -185,7 +196,7 @@ export const useStore = create<Store>((set, get) => ({
     if (!g) return
     mergeKey = null
     if (g.base === s.show) set({ gesture: null })
-    else set({ gesture: null, future: [], past: [...s.past.slice(-HISTORY_LIMIT + 1), { show: g.base, label: g.label, at: Date.now() }] })
+    else set({ gesture: null, future: [], past: [...s.past.slice(-HISTORY_LIMIT + 1), { show: g.base, label: labelled(g.label, g.base, s.show), at: Date.now() }] })
   },
   cancelGesture: () => {
     const s = get()
@@ -243,12 +254,14 @@ export const useStore = create<Store>((set, get) => ({
   closeShow: () => set({ ...emptyDoc, screen: 'start', playing: false, selection: [], dialog: null, tour: null }),
 
   goToSet: (index) => {
+    get().endGesture()
     const s = get()
     const compiled = compileShow(s.show)
     const setIndex = Math.max(0, Math.min(s.show.sets.length - 1, index))
     set({ setIndex, count: compiled.spans[setIndex]!.arrive, playing: false, ...(setIndex !== s.setIndex ? { selectedFormId: null, selectedMoveId: null } : {}) })
   },
   goToCount: (count) => {
+    get().endGesture()
     const s = get()
     const compiled = compileShow(s.show)
     const c = Math.max(0, Math.min(compiled.total, count))
@@ -272,7 +285,7 @@ export const useStore = create<Store>((set, get) => ({
   setOverlay: (patch) => set((s) => ({ overlays: { ...s.overlays, ...patch } })),
   toast: (text, tone = 'info', action) => {
     const id = toastId++
-    set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, tone, action }] }))
+    set((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text).slice(-3), { id, text, tone, action }] }))
     // Bad news stays until someone has dealt with it.
     if (tone !== 'bad') setTimeout(() => get().dismissToast(id), action ? 9000 : 4500)
   },

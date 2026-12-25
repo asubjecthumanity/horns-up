@@ -7,6 +7,7 @@ import { compileShow } from '@core/motion'
 import * as ops from '@core/ops'
 import { packShow, unpackShow } from '@core/package'
 import type { Form } from '@core/types'
+import { changedSince, makeSheet } from '@share/words'
 import { showWith } from './helpers'
 
 const hs = FIELD_PRESETS.highSchool
@@ -153,7 +154,7 @@ describe('edits', () => {
     const { ids, show: s0 } = showWith(3)
     const v1 = ops.takeRevision(s0, 'Camp')
     const v2 = ops.nudge(v1, 0, [ids[1]!], 1, 0)
-    expect(ops.changesSince(v2, v2.revisions[0]!).map((c) => c.performerId)).toEqual([ids[1]])
+    expect([...changedSince(makeSheet(v2, 0.25), v2.revisions[0]!).people]).toEqual([ids[1]])
   })
   it('slides a boundary without moving later sets', () => {
     const { show: s0 } = showWith(1)

@@ -1,10 +1,14 @@
 /** The saved file: a zip holding show.json plus a media folder, so audio and prop images travel with the show. */
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
-import type { DrillSet, Media, Show } from './types'
+import { repairShow } from './repair'
+import type { Media, Show } from './types'
 
 export const FORMAT_VERSION = 1
 
 export class ShowFileError extends Error {}
+
+/** Far beyond any real show, and well within what a computer can hold. A small file can claim to unpack to anything. */
+const MOST = { show: 200e6, media: 2e9 }
 
 export function packShow(show: Show, media: Media = {}): Uint8Array {
   const files: Zippable = {
@@ -18,11 +22,20 @@ export function packShow(show: Show, media: Media = {}): Uint8Array {
 
 export function unpackShow(bytes: Uint8Array): { show: Show; media: Media } {
   let files: Record<string, Uint8Array>
+  let room = MOST.media
+  let tooBig = false
   try {
-    files = unzipSync(bytes)
+    files = unzipSync(bytes, {
+      filter: (file) => {
+        const fits = file.name.startsWith('media/') ? (room -= file.originalSize) >= 0 : file.originalSize <= MOST.show
+        tooBig ||= !fits
+        return fits
+      },
+    })
   } catch {
     throw new ShowFileError('This file is damaged or is not a show file.')
   }
+  if (tooBig) throw new ShowFileError('This file claims to hold far more than any show does, so it was not opened. It may be damaged.')
   const json = files['show.json']
   if (!json) throw new ShowFileError('This file has no show inside it.')
   let raw: unknown
@@ -31,7 +44,10 @@ export function unpackShow(bytes: Uint8Array): { show: Show; media: Media } {
   } catch {
     throw new ShowFileError('The show inside this file could not be read.')
   }
-  const show = repairShow(raw)
+  if (typeof raw === 'object' && raw && (raw as Show).version > FORMAT_VERSION) throw new ShowFileError('This show was saved by a newer version of the app. Update the app to open it.')
+  const repaired = repairShow(raw)
+  if (!repaired) throw new ShowFileError('This file has no show inside it.')
+  const show = { ...repaired, version: FORMAT_VERSION }
   const media: Media = {}
   try {
     const index = JSON.parse(strFromU8(files['media.json'] ?? strToU8('{}'))) as Record<string, { name: string; type: string }>
@@ -43,47 +59,4 @@ export function unpackShow(bytes: Uint8Array): { show: Show; media: Media } {
     // A show without its audio is still worth opening.
   }
   return { show, media }
-}
-
-/** Accepts older or hand-edited documents: fills in what is missing and drops references to people who are gone. */
-export function repairShow(raw: unknown): Show {
-  const s = raw as Show
-  if (!s || typeof s !== 'object' || s.format !== 'drill-show') throw new ShowFileError('This file is not a show.')
-  if (s.version > FORMAT_VERSION) throw new ShowFileError('This show was saved by a newer version of the app. Update the app to open it.')
-  if (!Array.isArray(s.sets) || !Array.isArray(s.performers) || !s.field) throw new ShowFileError('This show is missing its sets or performers.')
-  const people = new Set(s.performers.map((p) => p.id))
-  const known = (id: string | null): boolean => id === null || people.has(id)
-  const finite = (p: { x: number; y: number } | undefined): boolean => !!p && Number.isFinite(p.x) && Number.isFinite(p.y)
-  let prev: DrillSet | undefined
-  const sets = s.sets.map((set, i): DrillSet => {
-    const positions: DrillSet['positions'] = {}
-    for (const p of s.performers) {
-      const here = set.positions?.[p.id]
-      positions[p.id] = finite(here) ? { x: here!.x, y: here!.y } : (prev?.positions[p.id] ?? { x: 0, y: 0 })
-    }
-    const next: DrillSet = {
-      ...set,
-      name: String(set.name ?? i + 1),
-      counts: i === 0 ? 0 : Math.max(1, Math.round(set.counts) || 8),
-      hold: Math.max(0, Math.round(set.hold) || 0),
-      positions,
-      facings: Object.fromEntries(Object.entries(set.facings ?? {}).filter(([id, f]) => people.has(id) && Number.isFinite(f))),
-      forms: (set.forms ?? []).map((f) => ({ ...f, slots: f.slots.filter(known) })).filter((f) => f.slots.length > 0),
-      moves: (set.moves ?? []).map((m) => ({ ...m, performerIds: m.performerIds.filter((id) => people.has(id)) })).filter((m) => m.performerIds.length > 0),
-      props: set.props ?? {},
-      notes: set.notes ?? [],
-      ink: set.ink ?? [],
-    }
-    prev = next
-    return next
-  })
-  return {
-    ...s,
-    version: FORMAT_VERSION,
-    sections: s.sections ?? [],
-    props: s.props ?? [],
-    revisions: s.revisions ?? [],
-    notes: s.notes ?? '',
-    sets,
-  }
 }

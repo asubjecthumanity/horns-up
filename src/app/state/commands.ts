@@ -1,5 +1,6 @@
 /** Everything the menus, keyboard and buttons can do, by name. Ids match main/menu.ts. */
-import { reassignSet } from '@core/assign'
+import { spreadEvenly, straighten } from '@core/arrange'
+import { bestPaths } from '@core/fixes'
 import { centroid } from '@core/geometry'
 import { findForms } from '@core/import/recognize'
 import * as ops from '@core/ops'
@@ -31,37 +32,18 @@ const spotsOf = (ids: PerformerId[]): Pt[] => {
   return ids.map((id) => s.show.sets[s.setIndex]!.positions[id]!)
 }
 
-/** Evens out gaps along the direction the group runs, keeping the two ends where they are. */
-function spreadEvenly(): void {
-  onSelection('Spread evenly', (show, i, ids) => {
-    const set = show.sets[i]!
-    const pts = spotsOf(ids)
-    const c = centroid(pts)
-    let xx = 0
-    let xy = 0
-    let yy = 0
-    for (const p of pts) {
-      xx += (p.x - c.x) ** 2
-      xy += (p.x - c.x) * (p.y - c.y)
-      yy += (p.y - c.y) ** 2
-    }
-    const angle = 0.5 * Math.atan2(2 * xy, xx - yy)
-    const along = (p: Pt): number => p.x * Math.cos(angle) + p.y * Math.sin(angle)
-    const order = ids.slice().sort((a, b) => along(set.positions[a]!) - along(set.positions[b]!))
-    const a = set.positions[order[0]!]!
-    const b = set.positions[order.at(-1)!]!
-    return ops.setPositions(show, i, Object.fromEntries(order.map((id, k) => {
-      const t = k / (order.length - 1)
-      return [id, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }]
-    })))
-  }, 3)
+function evenOut(): void {
+  const s = get()
+  if (s.selection.length >= 3 && !spreadEvenly(s.show, s.setIndex, s.selection))
+    return s.toast('Spread evenly works along one line, arc or circle. Select one row at a time, or use Cover and dress for a block.')
+  onSelection('Spread evenly', (show, i, ids) => spreadEvenly(show, i, ids) ?? show, 3)
 }
 
 const align = (axis: 'x' | 'y'): void =>
   onSelection('Line up', (show, i, ids) => {
     const mean = centroid(spotsOf(ids))[axis]
     const at = Math.round(mean * 4) / 4
-    return ops.setPositions(show, i, Object.fromEntries(ids.map((id) => [id, { ...show.sets[i]!.positions[id]!, [axis]: at }])))
+    return ops.setPositions(show, i, Object.fromEntries(ids.map((id) => [id, { ...show.sets[i]!.positions[id]!, [axis]: at }])), { letGo: true })
   }, 2)
 
 export function nudge(dx: number, dy: number): void {
@@ -130,7 +112,8 @@ export const COMMANDS: Record<string, () => void> = {
 
   'arrange.snap': () => onSelection('Snap to grid', (show, i, ids) => ops.snapSelection(show, i, ids, get().snap || 1)),
   'arrange.cover': () => onSelection('Cover and dress', (show, i, ids) => coverAndDress(show, i, ids), 2),
-  'arrange.distribute': spreadEvenly,
+  'arrange.distribute': evenOut,
+  'arrange.straighten': () => onSelection('Straighten', straighten, 3),
   'arrange.alignX': () => align('x'),
   'arrange.alignY': () => align('y'),
   'arrange.mirror': () => onSelection('Mirror', (show, i, ids) => ops.mirrorSelection(show, i, ids)),
@@ -146,8 +129,8 @@ export const COMMANDS: Record<string, () => void> = {
     if (s.setIndex === 0) return s.toast('The opening set has no move into it. Go to a later set.')
     const ids = s.selection.length > 1 ? s.selection : s.show.performers.map((p) => p.id)
     const before = s.show
-    s.apply('Find the easiest paths', (show) => reassignSet(show, s.setIndex, ids, { mode: 'easy', withinSections: true }))
-    get().toast(get().show === before ? 'Everyone already has the shortest path.' : 'Reassigned within each section. The picture is unchanged.', 'good')
+    s.apply('Find the easiest paths', (show) => bestPaths(show, s.setIndex, ids, { mode: 'easy', withinSections: true }))
+    get().toast(get().show === before ? 'These are already the easiest paths inside each section.' : 'People traded spots inside their sections. The picture is unchanged.', 'good')
   },
   'arrange.findForms': () => {
     const s = get()
@@ -310,7 +293,8 @@ export function startCommandServices(): () => void {
       document.execCommand(command === 'edit.undo' ? 'undo' : command === 'edit.redo' ? 'redo' : 'selectAll')
       return
     }
-    if (get().dialog && !command.startsWith('help.')) return
+    // A dialog in front is no reason not to save the show behind it.
+    if (get().dialog && !command.startsWith('help.') && command !== 'file.save') return
     run(command)
   })
   return () => {

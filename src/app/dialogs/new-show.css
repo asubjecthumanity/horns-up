@@ -1,5 +1,10 @@
-.ns { display: grid; grid-template-columns: minmax(0, 408px) minmax(0, 1fr); gap: var(--s5); min-height: 500px; }
-.ns-side { display: flex; flex-direction: column; gap: var(--s3); min-height: 0; }
+/* A roster of 300 makes the left side long. It scrolls by itself, so the picture and the questions after it stay put. */
+.dialog-body:has(> .ns) { display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; padding: 0; }
+.ns { display: grid; grid-template-columns: minmax(0, 446px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.ns > div { min-height: 0; overflow: auto; padding: 4px var(--s5) var(--s5); }
+.ns-side { display: flex; flex-direction: column; gap: var(--s3); }
+.ns > .ns-side { padding-right: 14px; }
+.ns-side > * { flex: none; }
 .ns-who { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-top: var(--s1); }
 .ns-who h3 { font-size: var(--t-l); }
 
@@ -18,8 +23,9 @@
 .ns-grid label[data-none='true'] .symbol-mark { opacity: 0.5; }
 .ns-roster { min-width: 0; }
 .ns-roster .rr-map { grid-template-columns: 1fr; }
+.ns-roster .rr-map label { grid-template-columns: minmax(0, 1fr) auto 190px; }
 
-.ns-main { display: grid; grid-template-rows: minmax(210px, 1fr) auto auto; gap: var(--s3); min-width: 0; }
+.ns-main { display: grid; grid-template-rows: minmax(210px, 400px) auto auto; align-content: start; gap: var(--s3); min-width: 0; }
 .ns-pictures { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); }
 .ns-pictures label { position: relative; display: grid; gap: 4px; padding: 5px 5px 6px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--paper); font-size: var(--t-s); }
 .ns-pictures input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
@@ -31,3 +37,5 @@
 .ns-thumb canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ns-rest { display: grid; grid-template-columns: minmax(0, 1fr) 96px 68px 84px; gap: var(--s2) var(--s3); align-items: start; }
 .ns-rest .field-help { text-wrap: pretty; min-height: 2.8em; }
+.ns-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); }
+.ns-lost { padding: 2px 8px; border-radius: var(--r-s); background: var(--flag-soft); color: var(--ink); box-shadow: inset 3px 0 var(--flag); font-weight: 600; }

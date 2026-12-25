@@ -114,10 +114,10 @@ describe('our own spreadsheet', () => {
       label: `${p.symbol}${p.number}`, name: p.name && `${p.name}, "Jr"`, id: '', section: '', where: '',
       dots: p.spots.map((at, i) => ({ set: truth.sets[i]!.name, counts: truth.sets[i]!.counts, hold: i === 3 ? 8 : 0, measure: '', side: '', depth: '', at: { x: at.x + 0.111, y: at.y }, where: '' })),
     }))
-    const show = build({ title: 'Mine', people, unread: [] })
+    const show = build({ title: 'Mine', people, unread: [], remarks: [] })
     const csv = makeCsv(makeSheet(show, 0.25), { people: show.performers.map((p) => p.id), sets: show.sets.map((_, i) => i) })
     const p = plan(csv)
-    expect(p.roles).toEqual(['set', 'label', 'name', 'section', 'counts', 'hold', 'skip', 'skip', 'measure', 'lastMeasure', 'side', 'depth', 'x', 'y', 'skip', 'skip', 'skip'])
+    expect(p.roles).toEqual(['set', 'label', 'name', 'section', 'counts', 'hold', 'skip', 'skip', 'measure', 'lastMeasure', 'side', 'depth', 'x', 'y', 'skip', 'skip', 'skip', 'skip'])
     const back = build(readTable(p, field))
     expect(spots(back)).toEqual(spots(show))
     expect(back.sets.map((s) => [s.name, s.counts, s.hold, s.subset])).toEqual(show.sets.map((s) => [s.name, s.counts, s.hold, s.subset]))

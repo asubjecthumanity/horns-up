@@ -46,8 +46,15 @@ function handleBox(): DOMRect | null {
   return new DOMRect(chart.left + p.x - 9, chart.top + p.y - 9, 18, 18)
 }
 
-/** The set the arc is drawn on: the lamp, with room in front of the band. */
+/** The lamp: a set with room in front of the band. */
 const LAMP = 3
+/** Where the arc is drawn: the set added after the lamp, which starts as a copy of it. The lamp itself, if that step was skipped. */
+const canvasFor = ({ sets }: Show): number => {
+  const [lamp, next] = [sets[LAMP], sets[LAMP + 1]]
+  return lamp && next && Object.keys(lamp.positions).every((id) => next.positions[id]?.x === lamp.positions[id]!.x && next.positions[id]?.y === lamp.positions[id]!.y) ? LAMP + 1 : LAMP
+}
+/** Counts of every set, by id, so an added set does not look like a change. */
+const countsOf = (show: Show): Map<string, string> => new Map(show.sets.map((x) => [x.id, `${x.counts}+${x.hold}`]))
 
 export const TOUR_STEPS: TourStep[] = [
   {
@@ -70,13 +77,26 @@ export const TOUR_STEPS: TourStep[] = [
     isDone: (s, start) => !s.playing && atSet(s) && s.setIndex !== start.setIndex,
   },
   {
+    title: 'Add a set',
+    body: () => 'Click the plus to add a set after this one. Everyone starts it where they stand now, ready to be moved.',
+    done: 'A set nobody has written yet follows the one before it. In a new show, write set 2 and the empty sets after it come along, until you write them too.',
+    begin: (s) => {
+      s.setUi({ panel: 'set', panelOpen: true, tool: 'select' })
+      s.goToSet(LAMP)
+      s.select([])
+    },
+    target: box('.sp-set [aria-label="Add a set after this one"]'),
+    card: 'beside',
+    isDone: (s, start) => s.show.sets.length > start.show.sets.length,
+  },
+  {
     title: 'Choose the trumpets',
     body: () => 'Click Trumpet in this list. On the chart you can also drag a box around people, or double-click one of them to take the whole shape.',
     done: 'All twelve are ringed on the chart.',
     begin: (s) => {
       if (s.view === 'stands') s.setUi({ view: 'chart' })
       s.setUi({ panel: 'people', panelOpen: true, tool: 'select' })
-      s.goToSet(LAMP)
+      s.goToSet(canvasFor(s.show))
       s.select([])
     },
     target: box('.pp-group[aria-label="Trumpet"] header'),
@@ -110,6 +130,22 @@ export const TOUR_STEPS: TourStep[] = [
       const was = arcs(start.show).find((g) => g.id === f.id)
       return !!was && JSON.stringify(was.points) !== JSON.stringify(f.points)
     }),
+  },
+  {
+    title: 'Change the counts',
+    body: () => 'Counts to get here is how long the move into this set lasts. Type a new number and press Enter, or drag the right edge of its block below.',
+    done: 'Fewer counts mean bigger steps. If they get too big, Check says so.',
+    begin: (s) => {
+      if (s.setIndex === 0) s.goToSet(canvasFor(s.show))
+      s.setUi({ panel: 'set', panelOpen: true, tool: 'select' })
+      s.select([])
+    },
+    target: box('.sp-counts .field'),
+    card: 'beside',
+    isDone: (s, start) => {
+      const was = countsOf(start.show)
+      return !s.gesture && [...countsOf(s.show)].some(([id, counts]) => was.has(id) && was.get(id) !== counts)
+    },
   },
   {
     title: 'Shape the move',

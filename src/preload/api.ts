@@ -1,4 +1,4 @@
-/** What the window may ask the main process to do. Implemented in main/ipc.ts, exposed by preload/index.ts as window.desk. */
+/** What the window may ask the main process to do. Answered in main/index.ts, exposed by preload/index.ts as window.desk. */
 export interface FileFilter { name: string; extensions: string[] }
 
 export interface OpenedFile { path: string; name: string; data: Uint8Array }
@@ -18,8 +18,13 @@ export interface DeskApi {
   pathOf: (file: File) => string
   /** Asks where to save; null when cancelled. */
   chooseSavePath: (opts: { title: string; defaultName: string; filters: FileFilter[] }) => Promise<string | null>
-  /** Writes safely: to a temporary file first, then swaps it in. Keeps the previous version beside app data. */
+  /** Writes safely: to a temporary file first, then swaps it in. */
   writeFile: (path: string, data: Uint8Array) => Promise<void>
+  /**
+   * Writes a show, keeping the save before it beside the app's own data. Unless told to replace it, writes nothing and
+   * answers false when the file is no longer the one this window opened or last saved.
+   */
+  saveShow: (path: string, data: Uint8Array, replace: boolean) => Promise<boolean>
   chooseFolder: (title: string) => Promise<string | null>
   /** Shows a finished export in Finder or Explorer. */
   reveal: (path: string) => Promise<void>

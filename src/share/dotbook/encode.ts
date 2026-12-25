@@ -1,9 +1,8 @@
 /** Packs a show for phones. Runs in the app; format.ts unpacks it on the phone. */
 import { deflateSync, strToU8 } from 'fflate'
-import { coordinateOf } from '@core/coords'
+import { coordinateOf, strideTenths } from '@core/coords'
 import { countToTime, measureLines } from '@core/music'
 import type { PerformerId, Pt } from '@core/types'
-import { tenths } from '../phrases'
 import { legsOf } from '../simplify'
 import type { Changes, Sheet } from '../words'
 import { FLAG, legAt, midCount, QUANTUM, TICKS, wordsMatch, type Heading } from './format'
@@ -85,9 +84,9 @@ function pack(sheet: Sheet, opts: BookOptions, tolerance: number): Uint8Array<Ar
       const moves = !!dot.mid || Number.isFinite(dot.step)
       const path = i > 0 && moves && (!travel.straight || travel.leave > 0 || travel.arrive < set.counts)
       const lines = mine ? [...dot.how, ...(opts.notes ? dot.notes : [])] : []
-      unsigned(flagsOut, (path ? FLAG.path : 0) | (dot.facing ? FLAG.facing : 0) | (lines.length ? FLAG.lines : 0) | (mine && changed?.has(set.id) ? FLAG.changed : 0) | (moves ? FLAG.moves : 0))
+      unsigned(flagsOut, (path ? FLAG.path : 0) | (dot.facing ? FLAG.facing : 0) | (lines.length ? FLAG.lines : 0) | (mine && changed?.has(set.id) ? FLAG.changed : 0) | (moves ? FLAG.moves : 0) | (mine && dot.mid?.told ? FLAG.told : 0))
       // Past 32 to 5 everything reads "Tiny", and 32.04 must not come back as a plain 32.
-      if (moves) unsigned(stepsOut, dot.step > 32 ? 330 : Math.max(1, tenths(dot.step)))
+      if (moves) unsigned(stepsOut, dot.step > 32 ? 330 : Math.max(1, strideTenths(dot.step)))
       if (dot.facing) unsigned(facingsOut, Math.round(set.facings[person.id] ?? 0))
       if (lines.length) {
         unsigned(linesOut, lines.length)

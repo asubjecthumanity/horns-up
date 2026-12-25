@@ -16,7 +16,7 @@ Performers never install it. They get a page that opens in any phone browser, or
 
 | Promise | Because people said | How |
 |---|---|---|
-| Rewrites take minutes | Closing holes by hand is slow; one opener took an expert 35 minutes | The Rewrite guide: someone leaves, joins or swaps. See every set before and after, choose hole or close up, get the list of whose dots changed, print only those cards |
+| Rewrites take minutes | Closing holes by hand is slow; one opener took an expert 35 minutes | Someone left, joined, switched instrument or trades spots. See every set before and after, choose hole or close up, get the list of whose dots changed, print only those cards |
 | You never lose a show | Crashes, files that will not open, updates that break files | Safety copy every few seconds from the first dot, 20 earlier saves kept, writes that cannot half-finish, unlimited undo with names, works offline with no account |
 | Moves are drawn, not configured | Follow-the-leader is the most requested feature anywhere; "I use four or five tools" | Draw the leader's path. Swing a gate. Pull someone mid-move and they pass through that spot on that count |
 | The music is a ruler, not a sticker | Drift, lost ritardandos, inserted counts that wreck later sets | The count map comes from the recording itself, fixed by tapping. Bars and rehearsal letters come from MusicXML. Insert counts and everything after slides |

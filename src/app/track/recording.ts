@@ -13,7 +13,6 @@ import type { Loudness } from './draw'
 const TYPES: Record<string, string> = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', ogg: 'audio/ogg' }
 export const SCORES = ['musicxml', 'mxl', 'xml', 'mid', 'midi']
 export const extensionOf = (name: string): string => name.split('.').pop()?.toLowerCase() ?? ''
-export const isRecording = (name: string): boolean => extensionOf(name) in TYPES
 export const isScore = (name: string): boolean => SCORES.includes(extensionOf(name))
 
 export type RecordingState = 'none' | 'reading' | 'ready' | 'failed'

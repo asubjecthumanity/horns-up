@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import * as ops from '@core/ops'
 import { moveSection, renumberSection, type NumberOrder } from '@core/roster'
+import { hasWords } from '@core/text'
 import type { Id, Performer, PerformerId, Section } from '@core/types'
 import { plural, sectionNoun } from '@core/words'
 import { AddPeople } from '@app/people/AddPeople'
@@ -18,7 +19,10 @@ type Opened = null | { kind: 'add'; sectionId?: Id } | { kind: 'section'; sectio
 const unfolded = new Set<Id>()
 
 const store = useStore.getState
-const rewrite = (mode: 'leave' | 'join' | 'switch' | 'trade', performerIds: PerformerId[]): void => store().setUi({ dialog: { kind: 'rewrite', props: { mode, performerIds } } })
+/** Starts with whoever is selected, but only when they could be meant: nobody loses half the band in one day. */
+const FEW = 8
+const rewrite = (mode: 'leave' | 'join' | 'switch' | 'trade', selected: PerformerId[]): void =>
+  store().setUi({ dialog: { kind: 'rewrite', props: { mode, performerIds: selected.length > FEW ? [] : selected } } })
 
 export function PeoplePanel(): ReactNode {
   const performers = useStore((s) => s.show.performers)
@@ -41,7 +45,7 @@ export function PeoplePanel(): ReactNode {
     else unfolded.delete(id)
     refold((n) => n + 1)
   }
-  const q = query.trim().toLowerCase()
+  const q = query.trim()
   const groups = useMemo(() => {
     const by = new Map<Id, Performer[]>(sections.map((s) => [s.id, []]))
     for (const p of performers) by.get(p.sectionId)?.push(p)
@@ -100,7 +104,7 @@ export function PeoplePanel(): ReactNode {
         <div ref={list} className="pp-list" onKeyDown={(e) => walk(e, list.current!)}>
           {sections.map((s, i) => {
             const all = groups.get(s.id)!
-            const found = q ? all.filter((p) => `${p.label ?? s.code + p.number} ${p.name ?? ''}`.toLowerCase().includes(q)) : all
+            const found = q ? all.filter((p) => hasWords(`${p.label ?? s.code + p.number} ${p.name ?? ''}`, q)) : all
             if (q && !found.length) return null
             return (
               <Group
@@ -120,7 +124,7 @@ export function PeoplePanel(): ReactNode {
               />
             )
           })}
-          {q && ![...groups].some(([id, ps]) => ps.some((p) => `${p.label ?? (sections.find((s) => s.id === id)?.code ?? '') + p.number} ${p.name ?? ''}`.toLowerCase().includes(q))) && <p className="empty">Nobody matches “{query}”.</p>}
+          {q && ![...groups].some(([id, ps]) => ps.some((p) => hasWords(`${p.label ?? (sections.find((s) => s.id === id)?.code ?? '') + p.number} ${p.name ?? ''}`, q))) && <p className="empty">Nobody matches “{query}”.</p>}
         </div>
       )}
       {opened?.kind === 'add' && <AddPeople sectionId={opened.sectionId} onClose={close} onAdded={(id) => unfold(id)} onCustom={() => setOpened({ kind: 'section' })} />}
@@ -173,8 +177,17 @@ function Group({ section, people, size, chosen, open, first, last, details, onFo
   const outsiders = [...chosen].filter((id) => !people.some((p) => p.id === id))
   const renumber = (order: NumberOrder): void => store().apply(`Renumber ${crowd}`, (show) => renumberSection(show, section.id, order, store().setIndex))
   const remove = async (): Promise<void> => {
-    if (size) {
-      const answer = await window.desk.ask({ message: `Delete ${section.name} and its ${plural(size, 'person', 'people')}?`, detail: 'Their dots come out of every set. You can undo this.', buttons: ['Delete section', 'Cancel'] })
+    const notes = store().show.sets.reduce((n, set) => n + set.notes.filter((x) => x.audience === section.id).length, 0)
+    if (size || notes) {
+      const answer = await window.desk.ask({
+        message: size ? `Delete ${section.name} and its ${plural(size, 'person', 'people')}?` : `Delete ${section.name}?`,
+        detail: [
+          size && 'Their dots come out of every set.',
+          notes && `${notes === 1 ? 'The note' : `The ${notes} notes`} written for them ${notes === 1 ? 'stays' : 'stay'} in the Notes tab, for you to give to someone else or delete.`,
+          'You can undo this.',
+        ].filter(Boolean).join(' '),
+        buttons: ['Delete section', 'Cancel'],
+      })
       if (answer !== 0) return
     }
     store().apply(`Delete section ${section.name}`, (show) => ops.removeSection(show, section.id))
@@ -290,7 +303,9 @@ function Details({ person: p, label }: { person: Performer; label: string }): Re
         <span>Open spot, nobody marches it now</span>
         <Switch label={`${label} is an open spot`} on={!!p.vacant} onChange={(on) => change(on ? `Open spot ${label}` : `Fill spot ${label}`, p.id, on ? { vacant: true, name: undefined } : { vacant: undefined })} />
       </div>
-      <Field label="Note"><TextInput label={`Note about ${label}`} value={p.notes ?? ''} lines={2} placeholder="Knee brace, left-handed, shares a horn with…" onCommit={(v) => change(`Note about ${label}`, p.id, { notes: v.trim() || undefined })} /></Field>
+      <Field label="Private note" help={`Seen by anyone you give this show file to. It never goes on phones, and prints on ${label}’s dot card only if you turn that on.`}>
+        <TextInput label={`Private note about ${label}`} value={p.notes ?? ''} lines={2} placeholder="Knee brace, left-handed, shares a horn with…" onCommit={(v) => change(`Note about ${label}`, p.id, { notes: v.trim() || undefined })} />
+      </Field>
       <div className="pp-actions">
         {!p.vacant && <Button onClick={() => rewrite('leave', [p.id])}>{label} left…</Button>}
         {!p.vacant && <Button onClick={() => rewrite('trade', [p.id])}>Trade spots…</Button>}

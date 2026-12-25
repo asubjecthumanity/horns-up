@@ -56,7 +56,9 @@
   --flag-ink: #17211c;
   --flag-soft: #fdf1b8;
   --stop: #b3182b;
+  --stop-ink: #ffffff;
   --stop-soft: #f7dadd;
+  --shade: rgb(12 18 15 / 0.42);
   --lift: 0 1px 2px rgb(23 33 28 / 0.14), 0 8px 28px rgb(23 33 28 / 0.18);
 
   /* The chart itself */
@@ -94,6 +96,7 @@
   --flag-ink: #17211c;
   --flag-soft: #4d4315;
   --stop: #ff7383;
+  --stop-ink: #1d0508;
   --stop-soft: #54262d;
   --lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 32px rgb(0 0 0 / 0.45);
 

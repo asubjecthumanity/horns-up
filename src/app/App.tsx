@@ -9,6 +9,7 @@ import { startDocumentServices } from './state/documents'
 import { loadSettings, startLooks } from './state/settings'
 import { useStore } from './state/store'
 import { Toasts } from './ui/Toasts'
+import { Trouble } from './ui/Trouble'
 
 export function App(): ReactNode {
   const screen = useStore((s) => s.screen)
@@ -24,10 +25,10 @@ export function App(): ReactNode {
   }, [ready])
   if (!ready) return null
   return (
-    <>
-      {screen === 'editor' ? <Editor /> : <StartScreen />}
+    <Trouble>
+      <Trouble key={screen}>{screen === 'editor' ? <Editor /> : <StartScreen />}</Trouble>
       <DialogHost />
       <Toasts />
-    </>
+    </Trouble>
   )
 }

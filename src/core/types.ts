@@ -137,6 +137,8 @@ export type Move =
   | WaypointMove
   | StraightMove
 
+export type MoveKind = Move['kind']
+
 interface MoveBase {
   id: Id
   performerIds: PerformerId[]
@@ -150,8 +152,13 @@ interface MoveBase {
 export interface StraightMove extends MoveBase { kind: 'straight' }
 /** Everyone bows the same way: `bend` is the sideways offset at the midpoint, in steps. */
 export interface CurveMove extends MoveBase { kind: 'curve'; bend: number }
-/** performerIds[0] leads along `path`; everyone else walks the same ground behind them. */
-export interface FollowMove extends MoveBase { kind: 'follow'; path: Pt[]; smooth: boolean }
+/**
+ * performerIds[0] leads along `path`; everyone else walks the same ground behind them. path[0] is where the leader
+ * stood when the path was drawn: the walk always begins from wherever they stand now.
+ * `trail` is the ground the group already stands on, tail first, when it is more than person to person: after a
+ * split part way round a corner, or once someone in the line has left.
+ */
+export interface FollowMove extends MoveBase { kind: 'follow'; path: Pt[]; smooth: boolean; trail?: Pt[] }
 /** Rotation about a pivot. Positive degrees turn clockwise as seen from above with the audience at the bottom. */
 export interface GateMove extends MoveBase { kind: 'gate'; pivot: Pt; degrees: number }
 /** Hits exact spots on exact counts (counted from the start of the set). One list per performer. */
@@ -225,6 +232,8 @@ export interface Revision {
   id: Id
   name: string
   date: string
+  /** The field its dots were described on: the same spot reads differently on another one. */
+  field: FieldSpec
   sets: DrillSet[]
   performers: Performer[]
 }

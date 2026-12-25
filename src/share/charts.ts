@@ -1,7 +1,7 @@
 /** Drill charts, one set to a page, and the storyboard that puts the whole show on a few. */
 import type { PerformerId, Pt, Section } from '@core/types'
 import { closeRegion, drawFacing, drawPaperField, drawPaperInk, drawPaperProps, drawSymbol, drawWalk, fieldRegion, frameFor, placeLabels, type Frame, type Region } from './field'
-import { CAP, fitText, INK, landscape, measure, PAPER, Pen, RULE, SOFT, wrap, type Page, type Paper, type Sheets } from './page'
+import { CAP, fitText, INK, landscape, measure, noteLines, PAPER, Pen, RULE, SOFT, wrap, type Page, type Paper, type Sheets } from './page'
 import { audienceName, type Sheet } from './words'
 
 export interface ChartOptions {
@@ -194,23 +194,42 @@ export function makeStoryboard(sheet: Sheet, opts: StoryboardOptions): Sheets {
   const w = (width - gap * (opts.across - 1)) / opts.across
   const type = Math.max(7, Math.min(11, w / 17))
   const pictureH = w * ((region.maxY - region.minY) / (region.maxX - region.minX))
-  const noteLines = opts.notes && opts.sets.some((i) => show.sets[i]!.notes.some((n) => n.text.trim())) ? 2 : 0
-  const cellH = type * 2 + pictureH + noteLines * type * 1.15 + 12
+  const small = type * 0.92
+  const lineH = type * 1.15
   const headH = 26
-  const down = Math.max(1, Math.floor((paper.height - MARGIN * 2 - headH + 12) / cellH))
-  // Leftover height goes between the rows.
-  const rowH = cellH + Math.min(22, (paper.height - MARGIN * 2 - headH + 12 - cellH * down) / down)
-  const per = down * opts.across
-  const count = Math.ceil(opts.sets.length / per)
+  const room = paper.height - MARGIN * 2 - headH + 12
+  const bare = type * 2 + pictureH + 12
+  // Whole notes, up to a page of them for one set.
+  const most = Math.max(1, Math.floor((room - bare) / lineH))
+  const notes = new Map(opts.sets.map((i) => {
+    const lines = opts.notes ? show.sets[i]!.notes.filter((n) => n.text.trim()).flatMap((n) => noteLines(audienceName(n.audience, show), n.text, w, small)) : []
+    return [i, lines.length > most ? [...lines.slice(0, most - 1), { lead: '', text: 'The rest is on the count sheet.' }] : lines]
+  }))
+
+  // A row is as tall as the longest note in it, so a page holds as many rows as really fit.
+  interface Row { sets: number[]; height: number }
+  const pages: { rows: Row[]; left: number }[] = []
+  for (let n = 0; n < opts.sets.length; n += opts.across) {
+    const sets = opts.sets.slice(n, n + opts.across)
+    const height = bare + Math.max(...sets.map((i) => notes.get(i)!.length)) * lineH
+    if (!pages.length || height > pages.at(-1)!.left) pages.push({ rows: [], left: room })
+    pages.at(-1)!.rows.push({ sets, height })
+    pages.at(-1)!.left -= height
+  }
+  const count = pages.length
 
   const page = (index: number): Page => {
     const pen = new Pen()
     const edge = MARGIN + width
     pen.text(fitText(show.title, width * 0.7, 14, 'bold'), MARGIN, MARGIN + 11, 14, { face: 'bold' })
     pen.text([opts.stamp, count > 1 ? `Page ${index + 1} of ${count}` : ''].filter(Boolean).join(',  '), edge, MARGIN + 11, 8.5, { color: SOFT, align: 'right' })
-    opts.sets.slice(index * per, (index + 1) * per).forEach((i, n) => {
-      const x = MARGIN + (n % opts.across) * (w + gap)
-      const y = MARGIN + headH + Math.floor(n / opts.across) * rowH
+    const { rows, left } = pages[index]!
+    // Leftover height goes between the rows.
+    const spread = Math.min(22, left / rows.length)
+    const tops = rows.map((_, r) => MARGIN + headH + rows.slice(0, r).reduce((sum, row) => sum + row.height + spread, 0))
+    rows.forEach((row, down) => row.sets.forEach((i, n) => {
+      const x = MARGIN + n * (w + gap)
+      const y = tops[down]!
       const set = show.sets[i]!
       const facts = sheet.sets[i]!
       const line = y + type * 1.35
@@ -226,8 +245,7 @@ export function makeStoryboard(sheet: Sheet, opts: StoryboardOptions): Sheets {
       pen.text(measure(words + bars, type) <= spare ? words + bars : fitText(words, spare, type, 'text'), x + w, line, type, { align: 'right' })
       const top = y + type * 2
       const frame = frameFor(region, x, top, w, pictureH, opts.view === 'performer')
-      const small = frame.scale < 1.6
-      drawPaperField(pen, frame, region, show.field, { grid: false, numbers: false, edges: 0, bold: small ? 0.55 : 0.8 })
+      drawPaperField(pen, frame, region, show.field, { grid: false, numbers: false, edges: 0, bold: frame.scale < 1.6 ? 0.55 : 0.8 })
       drawPaperProps(pen, frame, show, i, opts.plain)
       if (opts.ink && set.ink?.length) drawPaperInk(pen, frame, set.ink, opts.plain)
       const r = Math.max(0.8, frame.scale * 0.62)
@@ -237,13 +255,12 @@ export function makeStoryboard(sheet: Sheet, opts: StoryboardOptions): Sheets {
         if (p.vacant) drawSymbol(pen, 'circle', spot, r * 0.8, color, 'open')
         else drawSymbol(pen, r < 1.6 ? 'circle' : (p.section?.symbol ?? 'circle'), spot, r, color, 'solid')
       }
-      if (noteLines) {
-        const text = set.notes.filter((t) => t.text.trim()).map((t) => t.text.trim()).join('  ')
-        const lines = wrap(text, w, type * 0.92)
-        const shown = lines.length > noteLines ? [...lines.slice(0, noteLines - 1), fitText(lines.slice(noteLines - 1).join(' '), w, type * 0.92, 'text')] : lines
-        shown.forEach((t, k) => pen.text(t, x, top + pictureH + type * (1.1 + k * 1.15), type * 0.92))
-      }
-    })
+      notes.get(i)!.forEach((l, k) => {
+        const at = top + pictureH + type * 1.1 + k * lineH
+        const led = pen.text(l.lead, x, at, small, { face: 'bold' })
+        pen.text(l.text, x + led, at, small)
+      })
+    }))
     return { width: paper.width, height: paper.height, ops: pen.ops }
   }
   return { title: `${show.title}: storyboard`, count, page }

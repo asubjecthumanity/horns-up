@@ -1,5 +1,6 @@
 /** Finding people by typing: "T4", "T1-T8", "trumpets", "T1, T4, sam". */
 import { labelOf } from './ops'
+import { plainLetters } from './text'
 import type { PerformerId, Section, Show } from './types'
 import { peopleWords, sectionNoun } from './words'
 
@@ -38,7 +39,8 @@ export function findPeople(show: Show, query: string): Match[] {
     return []
   }
   const loose = (term: string): PerformerId[] => {
-    const named = people.filter((p) => p.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(term)) || p.name.toLowerCase().startsWith(term))
+    const typed = plainLetters(term)
+    const named = people.filter((p) => { const name = plainLetters(p.name); return name.startsWith(typed) || name.split(/\s+/).some((w) => w.startsWith(typed)) })
     if (named.length) return named.map((p) => p.id)
     const sections = show.sections.filter((s) => s.name.toLowerCase().split(/\s+/).some((w) => w.startsWith(term)))
     if (term.length > 1 && sections.length) return people.filter((p) => sections.some((s) => s.id === p.section)).map((p) => p.id)

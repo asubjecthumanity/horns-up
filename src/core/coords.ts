@@ -78,7 +78,7 @@ const steps = (v: number): string => `${formatSteps(v)} ${v === 1 ? 'step' : 'st
 
 /** "Side 1: 2.5 steps outside the 45" */
 export function describeX(c: Coordinate, field: FieldSpec): string {
-  const line = field.kind === 'floor' ? (c.line === '0' ? 'center line' : `${c.line}-step line`) : c.line
+  const line = c.line !== '0' ? (field.kind === 'floor' ? `${c.line}-step line` : c.line) : field.kind === 'floor' ? 'center line' : 'goal line'
   const prefix = c.side ? `Side ${c.side}: ` : ''
   return prefix + (c.xDir === 'on' ? `on the ${line}` : `${steps(c.xSteps)} ${c.xDir} the ${line}`)
 }
@@ -106,3 +106,9 @@ export function stepsToFive(distance: number, counts: number): number {
   if (counts <= 0) return 0
   return (8 * counts) / distance
 }
+
+/**
+ * Steps-to-5 in tenths, the way every step size is written. Rounded down, so a step is never described as easier than
+ * it is; the sliver forgives the arithmetic that turns an 8 into 7.9999.
+ */
+export const strideTenths = (stepsToFive: number): number => Math.floor(stepsToFive * 10 + 0.005)

@@ -28,6 +28,7 @@ const desk: DeskApi = {
     ;(window as unknown as { __written: Map<string, Uint8Array> }).__written = files
     console.info(`wrote ${path} (${data.length} bytes)`)
   },
+  saveShow: async (path, data) => desk.writeFile(path, data).then(() => true),
   chooseFolder: async () => '/dev',
   reveal: async () => undefined,
   openExternally: async () => undefined,

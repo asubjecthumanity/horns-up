@@ -180,15 +180,6 @@ export function measureLines(music: Music, total: number): MeasureLine[] {
   return out
 }
 
-/** The count a measure starts on. After a written-out repeat the same number comes round again; this is the first time. */
-export function countOfMeasure(music: Music, measure: number): number | null {
-  for (const run of tableOf(music).runs) {
-    const count = run.count + (measure - run.measure) * run.per
-    if (measure >= run.measure && count < run.end - EPS) return count
-  }
-  return null
-}
-
 // ───────────────────────── Tempo, metre and marks
 
 const inOrder = <T extends { count: number }>(list: T[]): T[] => list.sort((a, b) => a.count - b.count)

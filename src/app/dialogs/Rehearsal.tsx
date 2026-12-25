@@ -8,6 +8,7 @@ import { themeOf } from '@app/chart/theme'
 import { useSettings } from '@app/state/settings'
 import { useStore } from '@app/state/store'
 import { Button, Field, IconButton, Segmented, Select, Switch } from '@app/ui/kit'
+import { audienceName } from '@share/words'
 import { drawPicture, reach } from './rehearsalPicture'
 import { useRun, type Progress } from './rehearsalRun'
 import './rehearsal.css'
@@ -204,7 +205,7 @@ function Facts({ show, index, progress, repeats }: { show: Show; index: number; 
       <p className="rh-line">{first === last ? `Bar ${first}` : `Bars ${first} to ${last}`}{letter && `, letter ${letter}`}</p>
       {pass > 0 && repeats > 1 && <p className="rh-line">Time {pass} of {repeats}</p>}
       <p className="rh-line rh-next">{next ? <>Next: set {next.name}, {plural(next.counts, 'count')}{next.hold > 0 && `, hold\u00a0${next.hold}`}</> : 'This is the last set'}</p>
-      {notes.length > 0 && <ul className="rh-notes">{notes.map((n) => <li key={n.id}>{n.text}</li>)}</ul>}
+      {notes.length > 0 && <ul className="rh-notes">{notes.map((n) => <li key={n.id}><b>{audienceName(n.audience, show)}:</b> {n.text}</li>)}</ul>}
     </section>
   )
 }

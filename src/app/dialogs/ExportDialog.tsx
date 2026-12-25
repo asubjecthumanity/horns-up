@@ -34,7 +34,7 @@ function Exporting({ show, onClose, what: asked, changedSince }: { show: Show; o
   const { page, choose } = useChoices()
   const since = show.revisions.some((r) => r.id === changedSince) ? (changedSince as string) : ''
   const [what, setWhat] = useState<What>(() => KINDS.find((k) => k.what === asked)?.what ?? (since ? 'cards' : page.what))
-  const [paper, setPaper] = useState<PaperState>(() => ({ who: { kind: 'all' }, range: { from: 0, to: show.sets.length - 1 }, since, version: null }))
+  const [paper, setPaper] = useState<PaperState>(() => ({ who: { kind: 'all' }, range: { from: 0, to: show.sets.length - 1 }, since, version: null, privateNotes: false }))
   // A picture is nearly always of the set on screen; everything else is nearly always the whole show.
   const [still, setStill] = useState<Range>({ from: here, to: here })
   const [eyes, setEyes] = useEyes(show)

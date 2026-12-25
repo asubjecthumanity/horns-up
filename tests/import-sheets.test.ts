@@ -3,7 +3,8 @@ import { FIELD_PRESETS } from '@core/field'
 import { buildShow, guessCounts, guessField, type BuildOptions } from '@core/import/build'
 import type { ParsedShow } from '@core/import/parsed'
 import { groupSections } from '@core/import/sections'
-import { compareSets, placeText, readSheets, type TextItem } from '@core/import/sheets'
+import { placeText, type TextItem } from '@core/import/lines'
+import { compareSets, readSheets } from '@core/import/sheets'
 import { drawSheets, makeTruth, textOf, type Layout, type Truth } from './sheetPdf'
 
 const options = (parsed: ParsedShow, over: Partial<BuildOptions> = {}): BuildOptions => ({

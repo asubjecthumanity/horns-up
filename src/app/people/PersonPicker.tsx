@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { LOOSE } from '@core/create'
 import { labelOf } from '@core/ops'
 import type { Performer, PerformerId, Section, Show } from '@core/types'
 import { Icon } from '@app/ui/Icon'
@@ -97,7 +98,7 @@ export function PersonPicker({ show, value, onPick, label, placeholder = 'Name o
   }
   return (
     <div ref={box} className="person-picker">
-      {chosen && !open && <span className="person-picker-mark"><SymbolMark symbol={sections.get(chosen.sectionId)?.symbol ?? 'circle'} color={sections.get(chosen.sectionId)?.color ?? '#555555'} vacant={chosen.vacant} /></span>}
+      {chosen && !open && <span className="person-picker-mark"><SymbolMark symbol={sections.get(chosen.sectionId)?.symbol ?? 'circle'} color={sections.get(chosen.sectionId)?.color ?? LOOSE.person} vacant={chosen.vacant} /></span>}
       <input
         ref={input}
         className="input"
@@ -142,7 +143,7 @@ export function PersonPicker({ show, value, onPick, label, placeholder = 'Name o
             const note = noteOf?.(p.id)
             return (
               <li key={p.id} id={`${id}-${i}`} role="option" aria-selected={i === at} onPointerMove={() => i !== at && setAt(i)} onClick={() => pick(p)}>
-                <SymbolMark symbol={section?.symbol ?? 'circle'} color={section?.color ?? '#555555'} vacant={p.vacant} />
+                <SymbolMark symbol={section?.symbol ?? 'circle'} color={section?.color ?? LOOSE.person} vacant={p.vacant} />
                 <span className="person-label">{labelOf(show, p)}</span>
                 <span className="person-name truncate">{p.vacant ? 'Open spot' : (p.name ?? section?.name)}</span>
                 {note && <span className="person-note">{note}</span>}

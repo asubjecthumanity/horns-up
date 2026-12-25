@@ -43,5 +43,5 @@ export function coverAndDress(show: Show, index: number, ids: PerformerId[], rea
     next[id] = seen.has(key) ? at[i]! : spot
     seen.add(key)
   })
-  return setPositions(show, index, next)
+  return setPositions(show, index, next, { letGo: true })
 }

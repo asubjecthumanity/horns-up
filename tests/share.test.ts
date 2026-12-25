@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { Rounding } from '@core/coords'
+import { strideTenths, type Rounding } from '@core/coords'
 import { emptySet, newShow, SECTION_LIBRARY } from '@core/create'
 import { compileShow } from '@core/motion'
 import { countToTime } from '@core/music'
@@ -52,7 +52,7 @@ function movesInto(set: number, ids: string[]): Move[] {
 const everyone = (show: Show): string[] => show.performers.map((p) => p.id)
 const allSets = (show: Show): number[] => show.sets.map((_, i) => i)
 const cardOptions = (show: Show, over: Partial<CardOptions> = {}): CardOptions => ({
-  paper: 'letter', size: 'quarter', people: everyone(show), sets: allSets(show), order: 'stack', bars: true, steps: 'next', mids: false, notes: true, blankRows: 0, stamp: 'Version 1', ...over,
+  paper: 'letter', size: 'quarter', people: everyone(show), sets: allSets(show), order: 'stack', bars: true, steps: 'next', mids: false, notes: true, privateNotes: false, blankRows: 0, stamp: 'Version 1', ...over,
 })
 
 /** Turns printed words back into a place on the field, as a student would. */
@@ -157,8 +157,8 @@ describe('dot cards', () => {
       if (i === lines.length - 1) return expect(line.step).toBe('End')
       const walk = compiled.travels(i + 1)[0]!
       const size = 8 / walk.pace
-      if (walk.length < 0.05) return expect(line.step).toBe('Hold')
-      if (size > 32) return expect(line.step).toBe('Tiny')
+      if (walk.length < 0.05) return expect(line.step).toBe('Stand still')
+      if (size > 32) return expect(line.step).toBe('Tiny steps')
       const printed = parseFloat(line.step)
       expect(printed).toBeLessThanOrEqual(size + 1e-6)
       expect(size - printed).toBeLessThan(0.1)
@@ -238,10 +238,12 @@ describe('changes since a version', () => {
     const cards = print(now, false)
     const label = (id: string): string => labelOf(now, now.performers.find((p) => p.id === id)!)
     expect([...cards.keys()]).toEqual([label('p3'), label('p11')])
-    expect(cards.get(label('p3'))!.map((l) => l.marked)).toEqual(now.sets.map((_, i) => i === 4))
+    // The dot that moved, and the set after it: the walk between them is another walk now.
+    expect(cards.get(label('p3'))!.map((l) => l.marked)).toEqual(now.sets.map((_, i) => i === 4 || i === 5))
     const short = print(now, true)
-    expect(short.get(label('p3'))!.map((l) => l.set)).toEqual(['5'])
-    expect(short.get(label('p11'))!.map((l) => l.set)).toEqual(['8'])
+    expect(short.get(label('p3'))!.map((l) => l.set)).toEqual(['5', '6'])
+    // These cards print the walk out of each dot, so the new step into set 8 stands beside set 7.
+    expect(short.get(label('p11'))!.map((l) => l.set)).toEqual(['7', '8', '9'])
   })
 
   it('ignores a nudge too small to print', () => {
@@ -333,7 +335,7 @@ describe('the phone dot book', () => {
       sheet.dots(p.id).forEach((dot, i) => {
         const there = book.dots[k]![i]!
         expect(wordsMatch(spotOf(book, there.at), dot.spot), `${p.id} set ${i + 1}`).toBe(true)
-        expect(there.step10).toBe(!Number.isFinite(dot.step) ? 0 : dot.step > 32 ? 330 : Math.floor(dot.step * 10 + 1e-6))
+        expect(there.step10).toBe(!Number.isFinite(dot.step) ? 0 : dot.step > 32 ? 330 : strideTenths(dot.step))
         expect(!!there.mid).toBe(!!dot.mid)
         if (dot.mid && there.mid) {
           expect(there.mid.count).toBe(dot.mid.count)
@@ -401,7 +403,7 @@ describe('the phone dot book', () => {
     expect(book.people.map((p) => p.name)).toEqual(show.performers.map((p) => p.name))
     expect(book.title).toBe(show.title)
     // The page itself must never turn text into markup.
-    const source = ['app.ts', 'picture.ts', 'sound.ts'].map((f) => readFileSync(resolve('src/share/dotbook', f), 'utf8')).join('')
+    const source = ['app.ts', 'dom.ts', 'help.ts', 'picture.ts', 'sound.ts'].map((f) => readFileSync(resolve('src/share/dotbook', f), 'utf8')).join('')
     expect(source).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/)
   })
 

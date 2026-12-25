@@ -101,21 +101,46 @@ export function trackAt(track: Track, s: number): Pt {
 }
 
 /** Arc length of the closest point on the track to p. */
-export function trackProject(track: Track, p: Pt): number {
-  let best = 0
-  let bestD = Infinity
+export const trackProject = (track: Track, p: Pt): number => trackNear(track, p, 0, 0).s
+
+/**
+ * Where the track comes nearest to p, looking only from `after` on. A track may cross itself or double back, so among
+ * places that are as good to within `slack` steps, the one nearest to `hint` wins (by default the first).
+ */
+export function trackNear(track: Track, p: Pt, after: number, slack: number, hint = -Infinity): { s: number; off: number } {
+  const spots: { s: number; off: number }[] = []
+  let best = Infinity
   for (let i = 1; i < track.points.length; i++) {
+    if (track.lengths[i]! < after) continue
     const a = track.points[i - 1]!
     const b = track.points[i]!
     const seg = track.lengths[i]! - track.lengths[i - 1]!
-    const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (seg * seg)))
-    const d = dist(lerp(a, b, t), p)
-    if (d < bestD - 1e-9) {
-      bestD = d
-      best = track.lengths[i - 1]! + t * seg
-    }
+    const from = Math.max(0, (after - track.lengths[i - 1]!) / seg)
+    const t = Math.max(from, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (seg * seg)))
+    const off = dist(lerp(a, b, t), p)
+    best = Math.min(best, off)
+    spots.push({ s: track.lengths[i - 1]! + t * seg, off })
   }
-  return best
+  let pick = { s: Math.max(0, after), off: spots.length ? Infinity : dist(track.points[0]!, p) }
+  for (const spot of spots) {
+    if (spot.off > best + slack + 1e-9) continue
+    if (pick.off === Infinity || (hint !== -Infinity && Math.abs(spot.s - hint) < Math.abs(pick.s - hint) - 1e-9)) pick = spot
+  }
+  return pick
+}
+
+/** The stretch of a track between two arc lengths, without points that change nothing. Runs straight on past the ends. */
+export function trackSlice(track: Track, from: number, to: number): Pt[] {
+  const points = [trackAt(track, from), ...track.points.filter((_, i) => track.lengths[i]! > from + 1e-6 && track.lengths[i]! < to - 1e-6), trackAt(track, to)]
+  const out: Pt[] = []
+  points.forEach((p, i) => {
+    const last = out.at(-1)
+    const next = points[i + 1]
+    if (last && dist(last, p) < 1e-6) return
+    if (last && next && dist(last, p) + dist(p, next) - dist(last, next) < 1e-9) return
+    out.push(p)
+  })
+  return out
 }
 
 /** Centripetal Catmull-Rom through the points, as a dense polyline. Passes exactly through every point. */

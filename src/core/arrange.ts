@@ -1,7 +1,7 @@
 /** Edits offered in the side panel that need working out first: spacing, seating, timing, trimming a path. */
 import { assign, type AssignMode } from './assign'
 import { formMembers, formOutline, formSpots, isClosed } from './forms'
-import { centroid, dist, lerp, makeTrack, rotate, trackAt } from './geometry'
+import { centroid, dist, lerp, makeTrack, trackAt } from './geometry'
 import { newId } from './ids'
 import { gapsBetween, readRow } from './rows'
 import { compileShow, followTrack } from './motion'
@@ -40,24 +40,42 @@ export function spaceApart(show: Show, index: number, ids: PerformerId[], gap: n
   })))
 }
 
-/** Moves people who share a dot, or nearly do, `gap` steps apart in whichever direction has the most room. */
-export function spreadOut(show: Show, index: number, ids: PerformerId[], gap = 2): Show {
+/**
+ * Makes the gaps equal along the line, arc or loop people already stand in, with the two ends staying put. Null when
+ * they stand in no such row, as in a block.
+ */
+export function spreadEvenly(show: Show, index: number, ids: PerformerId[]): Show | null {
   const set = show.sets[index]
-  if (!set || ids.length < 2) return show
-  const c = centroid(ids.map((id) => set.positions[id]!))
-  const moving = new Set(ids)
-  const others = Object.entries(set.positions).flatMap(([id, p]) => (moving.has(id) ? [] : [p]))
-  let best: Pt[] = []
-  let bestRoom = -1
-  for (const angle of [0, 90, 45, 135]) {
-    const spots = ids.map((_, i) => rotate({ x: c.x + (i - (ids.length - 1) / 2) * gap, y: c.y }, c, angle))
-    const room = Math.min(gap * 2, ...spots.flatMap((p) => others.map((q) => dist(p, q))))
-    if (room > bestRoom + 1e-6) {
-      best = spots
-      bestRoom = room
-    }
+  if (!set) return null
+  const chosen = new Set(ids)
+  const form = set.forms.find((f) => formMembers(f).length === ids.length && formMembers(f).every((id) => chosen.has(id)))
+  if (form && form.kind !== 'block') return ops.updateForm(show, index, form.id, { slots: formMembers(form), spacing: 'fit' })
+  const points = ids.map((id) => set.positions[id]!)
+  const row = readRow(points)
+  if (!row) return null
+  const walk = row.order.map((k) => points[k]!)
+  const track = makeTrack(row.closed ? [...walk, walk[0]!] : walk)
+  const links = row.closed ? ids.length : ids.length - 1
+  return ops.setPositions(show, index, Object.fromEntries(row.order.map((who, i) => [ids[who]!, trackAt(track, (track.total * i) / links)])), { letGo: true })
+}
+
+/** Brings a ragged row onto one straight line, evenly spaced between the two people at its ends. */
+export function straighten(show: Show, index: number, ids: PerformerId[]): Show {
+  const at = (id: PerformerId): Pt => show.sets[index]!.positions[id]!
+  const c = centroid(ids.map(at))
+  let [xx, xy, yy] = [0, 0, 0]
+  for (const id of ids) {
+    const p = at(id)
+    xx += (p.x - c.x) ** 2
+    xy += (p.x - c.x) * (p.y - c.y)
+    yy += (p.y - c.y) ** 2
   }
-  return ops.setPositions(show, index, Object.fromEntries(ids.map((id, i) => [id, best[i]!])))
+  // The direction the group runs in.
+  const angle = 0.5 * Math.atan2(2 * xy, xx - yy)
+  const along = (p: Pt): number => p.x * Math.cos(angle) + p.y * Math.sin(angle)
+  const order = ids.slice().sort((a, b) => along(at(a)) - along(at(b)))
+  const [a, b] = [at(order[0]!), at(order.at(-1)!)]
+  return ops.setPositions(show, index, Object.fromEntries(order.map((id, k) => [id, lerp(a, b, k / (order.length - 1))])), { letGo: true })
 }
 
 // ───────────────────────── Forms
@@ -105,11 +123,16 @@ export function formAs(form: Form, kind: FormKind): Form {
   const centre = wasRound ? a : lerp(a, b, 0.5)
   const rim = wasRound ? form.points[1]! : b
   const radius = dist(centre, rim)
+  const files = Math.max(1, Math.ceil(Math.sqrt(form.slots.length * 1.6)))
   let points: Pt[]
   if (isRound) points = kind === 'ellipse' ? [centre, { x: centre.x + radius, y: centre.y }, { x: centre.x, y: centre.y + radius * 0.6 }] : [centre, rim]
   else {
     const [left, right] = wasRound ? [{ x: centre.x - radius, y: centre.y }, { x: centre.x + radius, y: centre.y }] : [a, b]
-    if (kind === 'line' || kind === 'block') points = [left, right]
+    if (kind === 'block' && form.spacing === 'interval') {
+      // An exact interval was asked for, so the block keeps it instead of filling the old shape's width.
+      const half = ((files - 1) * form.interval) / 2 / Math.max(1e-6, dist(left, right))
+      points = [lerp(left, right, 0.5 - half), lerp(left, right, 0.5 + half)]
+    } else if (kind === 'line' || kind === 'block') points = [left, right]
     else if (kind === 'arc') {
       const d = dist(left, right)
       const bow = d ? { x: (-(right.y - left.y) / d) * d * 0.22, y: ((right.x - left.x) / d) * d * 0.22 } : { x: 0, y: 0 }
@@ -121,10 +144,9 @@ export function formAs(form: Form, kind: FormKind): Form {
       points = [0, 0.25, 0.5, 0.75, 1].map((u) => trackAt(track, track.total * u))
     }
   }
-  const n = form.slots.length
   return {
     id: form.id, kind, points, slots: form.slots, spacing: form.spacing, interval: form.interval,
-    ...(kind === 'block' ? { files: Math.ceil(Math.sqrt(n * 1.6)) } : {}),
+    ...(kind === 'block' ? { files, ...(form.spacing === 'interval' ? { fileGap: form.interval, rowGap: form.interval } : {}) } : {}),
     ...(kind === 'polygon' ? { sides: 4 } : kind === 'star' ? { sides: 5 } : {}),
     ...(kind === 'spiral' ? { turns: 1.5 } : {}),
   }
@@ -207,7 +229,7 @@ export function editMove(show: Show, index: number, moveId: Id, edit: (m: Move) 
 export function followLoad(show: Show, index: number, move: FollowMove): { steps: number; counts: number } {
   const prev = show.sets[index - 1]!.positions
   const line = move.performerIds.filter((id) => prev[id]).map((id) => prev[id]!)
-  const { travel } = followTrack(line, move.path, move.smooth)
+  const { travel } = followTrack(line, move)
   const counts = show.sets[index]!.counts - (move.delay ?? 0) - (move.early ?? 0)
   return { steps: travel, counts: Math.max(1, counts) }
 }
@@ -220,7 +242,7 @@ export function fitFollow(show: Show, index: number, moveId: Id, stepsToFive = 8
   const leader = prev[move.performerIds[0]!]!
   const { counts } = followLoad(show, index, move)
   const want = (counts * 8) / stepsToFive
-  const route = [leader, ...(dist(move.path[0]!, leader) < 1e-6 ? move.path.slice(1) : move.path)]
+  const route = [leader, ...move.path.slice(1)]
   const walked = (path: Pt[]): number => followLoad(show, index, { ...move, path }).steps
   let path = route
   while (path.length > 2 && walked(path.slice(0, -1)) >= want) path = path.slice(0, -1)
@@ -243,7 +265,7 @@ export const reverseFollow = (show: Show, index: number, moveId: Id): Show =>
   editMove(show, index, moveId, (m) => {
     if (m.kind !== 'follow') return m
     const performerIds = m.performerIds.slice().reverse()
-    return { ...m, performerIds, path: [show.sets[index - 1]!.positions[performerIds[0]!]!, ...m.path.slice(1)] }
+    return { ...m, performerIds, path: [show.sets[index - 1]!.positions[performerIds[0]!]!, ...m.path.slice(1)], trail: m.trail?.slice().reverse() }
   })
 
 /** Moves one stop to another count, for everyone who makes it. */
@@ -266,7 +288,10 @@ export function removeStop(show: Show, index: number, moveId: Id, count: number)
 
 // ───────────────────────── Versions
 
-/** Brings back a version's sets and people. Props keep their present definitions and stand where they stand now. */
+/**
+ * Brings back a version's sets and people, on the field they were written for: a version is dots on a field, and the
+ * same dots mean something else between other hashes. Props keep their present definitions and stand where they stand now.
+ */
 export function restoreRevision(show: Show, rev: Revision): Show {
   const now = new Map(show.sets.map((s) => [s.id, s.props]))
   const latest = show.sets.at(-1)!.props
@@ -274,6 +299,7 @@ export function restoreRevision(show: Show, rev: Revision): Show {
   const homeless = rev.performers.filter((p) => !known.has(p.sectionId))
   return {
     ...show,
+    field: rev.field,
     performers: rev.performers,
     sections: homeless.length
       ? [...show.sections, ...[...new Set(homeless.map((p) => p.sectionId))].map((id, i) => ({ id, name: `Restored section${i ? ` ${i + 1}` : ''}`, code: 'Z', family: 'other' as const, color: '#5f6d65', symbol: 'circle' as const, equipment: 'none' as const }))]

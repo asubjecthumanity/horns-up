@@ -3,8 +3,11 @@
  * section headings. Works out what each column holds by looking inside it, then puts the names on spots.
  */
 import { SECTION_LIBRARY } from './create'
+import { isRank, namesInstrument, readInstrument, sectionWords } from './instruments'
+import { calmName, firstLast } from './names'
 import { addPerformers, addSection, labelOf, sortPerformers } from './ops'
 import { makeRewriter } from './rewrite'
+import type { StartOptions } from './starts'
 import type { Id, Performer, PerformerId, Section, Show } from './types'
 
 export type Role = 'name' | 'first' | 'last' | 'lastFirst' | 'section' | 'spot' | 'ignore'
@@ -26,7 +29,13 @@ export interface RosterTable {
   roles: Role[]
 }
 
-export interface RosterEntry { name: string; section: string; spot: string }
+export interface RosterEntry {
+  name: string
+  section: string
+  spot: string
+  /** The name as it stands in the list, when it was turned around or its capitals were calmed down. */
+  typed?: string
+}
 
 // ───────────────────────── Text → table
 
@@ -90,6 +99,7 @@ export function readRoster(text: string): RosterTable {
   const share = (re: RegExp): number => lines.filter((l) => re.test(l)).length / lines.length
   const delimiter = share(/\t/) > 0.4 ? '\t' : share(/;/) > 0.6 ? ';' : share(/,/) > 0.5 || lines.some((l) => /^"/.test(l)) ? ',' : null
   let rows = delimiter ? splitTable(clean, delimiter) : fromHeadings(clean)
+  if (delimiter === ',') rows = rejoinNames(rows)
   const width = Math.max(...rows.map((r) => r.length))
   rows = rows.map((r) => [...r, ...new Array<string>(width - r.length).fill('')])
 
@@ -106,13 +116,26 @@ export function readRoster(text: string): RosterTable {
   return { header: header && keep.map((i) => header[i]!), rows: rows.map((r) => keep.map((i) => r[i]!)), roles: keep.map((i) => roles[i]!) }
 }
 
+/** In a list split at its commas, the one student written "Young, Noah" has a cell too many and would lose their section. */
+function rejoinNames(rows: string[][]): string[][] {
+  const widths = new Map<number, number>()
+  for (const r of rows) widths.set(r.length, (widths.get(r.length) ?? 0) + 1)
+  const usual = [...widths].sort((a, b) => b[1] - a[1])[0]![0]
+  const isName = (s: string): boolean => s.split(/\s+/).every(isWord) && !namesInstrument(s)
+  return rows.map((r) => {
+    if (r.length !== usual + 1) return r
+    const at = r.findIndex((c, i) => i + 1 < r.length && isName(c) && isName(r[i + 1]!))
+    return at < 0 ? r : [...r.slice(0, at), `${r[at]}, ${r[at + 1]}`, ...r.slice(at + 2)]
+  })
+}
+
 /** A plain list. Lines that only name a section apply to the names under them. */
 function fromHeadings(source: string): string[][] {
   let section = ''
   const out: string[][] = []
   const bare = (line: string): string => line.trim().replace(/^(\d{1,3}[.)]\s*|[-*•]\s+)/, '').trim()
   const headingOf = (text: string): string => text.replace(/[:\s]*(\(\d+\))?[:\s]*$/, '')
-  const known = (text: string): boolean => !!libraryMatch(headingOf(text)) && !isLastFirst(text)
+  const known = (text: string): boolean => namesInstrument(headingOf(text)) && !isLastFirst(text)
   const blocks = source.split(/\n\s*\n/).map((b) => b.split('\n').map(bare).filter(Boolean)).filter((b) => b.length)
   // When every other block opens with a section, the odd one out does too, even if we have never heard of it.
   const titled = blocks.filter((b) => known(b[0]!)).length
@@ -143,7 +166,7 @@ function guessRoles(rows: string[][], titles: (Role | null)[], width: number): R
     const best = columns.filter((i) => free(i) && roles[i] === 'ignore').map((i) => ({ i, r: rate(i, test) })).sort((a, b) => b.r - a.r)[0]
     if (best && best.r >= least) roles[best.i] = role
   }
-  claim('section', (s) => !!libraryMatch(s), 0.5)
+  claim('section', namesInstrument, 0.5)
   claim('spot', isSpot, 0.7)
   // A titled name column can still hold "Lopez, Ava".
   roles.forEach((r, i) => {
@@ -168,84 +191,94 @@ export function entriesOf(table: RosterTable, roles: Role[] = table.roles): Rost
   return table.rows
     .map((row) => {
       const flipped = at(row, 'lastFirst')
-      const [last = '', first = ''] = flipped.split(',').map((s) => s.trim())
-      const name = at(row, 'name') || (flipped ? `${first} ${last}` : `${at(row, 'first')} ${at(row, 'last')}`)
-      return { name: name.replace(/\s+/g, ' ').trim(), section: at(row, 'section'), spot: at(row, 'spot').replace(/[\s-]/g, '').toUpperCase() }
+      const asked = flipped ? firstLast(flipped) : ''
+      const typed = (at(row, 'name') || asked || `${at(row, 'first')} ${at(row, 'last')}`).replace(/\s+/g, ' ').trim()
+      const name = calmName(firstLast(typed, (first) => !namesInstrument(first) && !isRank(first)))
+      return { name, section: at(row, 'section'), spot: at(row, 'spot').replace(/[\s-]/g, '').toUpperCase(), ...(name === typed ? {} : { typed: flipped || typed }) }
     })
     .filter((e) => e.name)
 }
 
 // ───────────────────────── Section names
 
-/** What people write for each section, keyed by the code in SECTION_LIBRARY. Longer phrases are tried first. */
-const NICKNAMES: [string, string[]][] = [
-  ['P', ['piccolo', 'picc', 'pic']],
-  ['F', ['flute', 'fl', 'flt']],
-  ['C', ['clarinet', 'bass clarinet', 'cl', 'clar', 'clt', 'b cl']],
-  ['A', ['alto sax', 'alto saxophone', 'alto', 'asax', 'a sax', 'as', 'sax', 'saxophone', 'soprano sax']],
-  ['X', ['tenor sax', 'tenor saxophone', 'tsax', 't sax', 'ts', 'tenor']],
-  ['R', ['bari sax', 'baritone sax', 'baritone saxophone', 'bsax', 'b sax', 'bs', 'low reed']],
-  ['T', ['trumpet', 'tpt', 'trp', 'tp', 'cornet', 'soprano']],
-  ['M', ['mellophone', 'mello', 'mel', 'horn', 'french horn', 'f horn', 'fh', 'hn']],
-  ['B', ['trombone', 'tbn', 'trb', 'tb', 'bone', 'bass trombone']],
-  ['E', ['baritone', 'euphonium', 'euph', 'bari', 'bar', 'baritone horn', 'low brass']],
-  ['U', ['sousaphone', 'sousa', 'tuba', 'contra', 'contrabass', 'tba']],
-  ['S', ['snare', 'snare drum', 'sd', 'snareline', 'drumline', 'battery', 'percussion']],
-  ['Q', ['tenors', 'tenor drum', 'tenor drums', 'quad', 'quint', 'multi tenor', 'toms']],
-  ['D', ['bass drum', 'bass', 'bd', 'bassline']],
-  ['Y', ['cymbal', 'cym', 'cymbal line', 'crash']],
-  ['G', ['color guard', 'colour guard', 'colorguard', 'guard', 'cg', 'flag', 'flagline', 'rifle', 'sabre', 'saber', 'auxiliary', 'winter guard', 'dance']],
-  ['DM', ['drum major', 'dm', 'conductor', 'field commander']],
-]
+export type SectionMatch = { to: { kind: 'have'; sectionId: Id } | { kind: 'new'; code: string }; sure: boolean } | null
 
-/** "2nd Clarinets" → "clarinet" */
-const plain = (s: string): string =>
-  s
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/\b(\d+(st|nd|rd|th)?|i{1,3}|iv|first|second|third|part|section|line|player|marching)\b/g, ' ')
-    .replace(/[^\p{L}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-const singular = (s: string): string => s.replace(/(?<=x)es$/, '').replace(/(?<=[^s])s$/, '')
-
-function libraryMatch(text: string): Omit<Section, 'id'> | null {
-  if (!text || text.length > 40) return null
-  const word = plain(text)
-  const code = NICKNAMES.find(([, names]) => names.includes(word))?.[0] ?? NICKNAMES.find(([, names]) => names.includes(singular(word)))?.[0]
-  // "Percussion - snare" and "Brass, trumpet": the family adds nothing.
-  const inner = word.replace(/\b(woodwinds?|brass|percussion|battery|winds?|drumline)\b/g, ' ').replace(/\s+/g, ' ').trim()
-  const found = code ?? (inner !== word && inner ? NICKNAMES.find(([, names]) => names.includes(inner) || names.includes(singular(inner)))?.[0] : undefined)
-  return SECTION_LIBRARY.find((s) => s.code === found) ?? null
-}
-
-export type SectionMatch = { kind: 'have'; sectionId: Id } | { kind: 'new'; code: string } | null
-
-/** Finds the section someone means: one already in the show if possible, otherwise a standard one to add. */
-export function matchSection(text: string, sections: readonly Section[]): SectionMatch {
-  const word = plain(text)
-  if (!word && !text.trim()) return null
-  const exact = sections.find((s) => plain(s.name) === word || singular(plain(s.name)) === singular(word) || s.code.toLowerCase() === text.trim().toLowerCase())
-  if (exact) return { kind: 'have', sectionId: exact.id }
-  const standard = libraryMatch(text)
-  if (!standard) return null
-  const same = sections.find((s) => singular(plain(s.name)) === singular(plain(standard.name))) ?? sections.find((s) => s.equipment === standard.equipment && s.family === standard.family)
-  return same ? { kind: 'have', sectionId: same.id } : { kind: 'new', code: standard.code }
+/**
+ * Finds the section someone means: one already in the show if possible, otherwise a standard one to add. When a student
+ * is down for two instruments, a section `inUse` wins, so one "Picc/Flute" does not start a section alone.
+ */
+export function matchSection(text: string, sections: readonly Section[], inUse: ReadonlySet<string> = new Set()): SectionMatch {
+  if (!text.trim()) return null
+  const words = sectionWords(text)
+  const exact = sections.find((s) => s.name.toLowerCase() === text.trim().toLowerCase() || s.code.toLowerCase() === text.trim().toLowerCase()) ?? sections.find((s) => words && sectionWords(s.name) === words)
+  if (exact) return { to: { kind: 'have', sectionId: exact.id }, sure: true }
+  const read = readInstrument(text)
+  if (!read) return null
+  const found = read.codes.map((code) => {
+    const standard = SECTION_LIBRARY.find((s) => s.code === code)!
+    const same = sections.find((s) => sectionWords(s.name) === sectionWords(standard.name)) ?? sections.find((s) => s.equipment === standard.equipment && s.family === standard.family)
+    return { code, same }
+  })
+  const pick = found.find((f) => f.same ?? inUse.has(f.code)) ?? found[0]!
+  return { to: pick.same ? { kind: 'have', sectionId: pick.same.id } : { kind: 'new', code: pick.code }, sure: read.sure }
 }
 
 // ───────────────────────── Names → spots
 
-/** Where each written section goes: a section id, "new:CODE" for one to add, or "" to leave those people out. */
+/**
+ * Where each written section goes: a section id, "new:CODE" for a standard one to add, "own:NAME" for one named the way
+ * it was written, or "" to leave those people out.
+ */
 export type SectionMap = Record<string, string>
 
-export function guessSections(entries: RosterEntry[], sections: readonly Section[]): SectionMap {
-  const out: SectionMap = {}
-  for (const e of entries) {
-    if (e.section in out) continue
-    const m = matchSection(e.section, sections)
-    out[e.section] = m ? (m.kind === 'have' ? m.sectionId : `new:${m.code}`) : ''
+const NO_SECTION = 'No section yet'
+
+/** Nobody is left out unless the director says so: whoever plays something unknown gets a section of that name. */
+export function guessSections(entries: readonly RosterEntry[], sections: readonly Section[]): { map: SectionMap; /** Written sections worth a look. */ check: string[] } {
+  const written = [...new Set(entries.map((e) => e.section))]
+  const inUse = new Set(written.flatMap((w) => {
+    const read = readInstrument(w)
+    return read?.sure ? read.codes : []
+  }))
+  const map: SectionMap = {}
+  const check: string[] = []
+  for (const w of written) {
+    const m = matchSection(w || NO_SECTION, sections, inUse)
+    map[w] = !m ? `own:${w || NO_SECTION}` : m.to.kind === 'have' ? m.to.sectionId : `new:${m.to.code}`
+    // Spots like T4 say where people go without any section.
+    if (!m?.sure && (w || entries.some((e) => !e.section && !e.spot))) check.push(w)
   }
-  return out
+  return { map, check }
+}
+
+/** The section an answer in the map stands for, when the show does not have it yet. */
+function sectionToAdd(to: string, sections: readonly Section[]): Omit<Section, 'id'> | null {
+  if (to.startsWith('new:')) return SECTION_LIBRARY.find((s) => s.code === to.slice(4))!
+  if (!to.startsWith('own:')) return null
+  const name = to.slice(4)
+  const letters = name.toUpperCase().replace(/[^A-Z]/g, '') || 'S'
+  // Letters a standard section would want stay free for it: a marimba is not M, which every reader takes for mellophones.
+  const taken = [...sections, ...SECTION_LIBRARY.map((s) => ({ ...s, id: s.code }))]
+  const code = [letters.slice(0, 1), letters.slice(0, 2), letters.slice(0, 3)].find((c) => freeCode(taken, c) === c) ?? freeCode(taken, letters.slice(0, 2))
+  return { name: cased(name), code, family: 'other', color: OTHER_COLOR, symbol: 'circle', equipment: 'none' }
+}
+const OTHER_COLOR = '#5a6b62'
+const cased = (s: string): string => (/\p{Ll}/u.test(s) && /\p{Lu}/u.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1).toLowerCase())
+
+/** A roster as the sections of a new show: score order, then whatever the list called its own. */
+export function rosterSections(entries: readonly RosterEntry[], map: SectionMap): StartOptions['sections'] {
+  const names = new Map<string, string[]>()
+  for (const e of entries) {
+    const to = map[e.section]
+    if (to) names.set(to, [...(names.get(to) ?? []), e.name])
+  }
+  const order = [...SECTION_LIBRARY.map((s) => `new:${s.code}`), ...[...names.keys()].filter((k) => k.startsWith('own:'))]
+  const made: Section[] = []
+  return order.filter((to) => names.has(to)).map((to) => {
+    const section = sectionToAdd(to, made)!
+    made.push({ ...section, id: to })
+    return { section, count: names.get(to)!.length, names: names.get(to) }
+  })
 }
 
 export interface RosterPlan {
@@ -253,7 +286,7 @@ export interface RosterPlan {
   seat: { id: PerformerId; label: string; name: string; was?: string }[]
   /** People with no spot in the drill yet. */
   extra: { section: string; names: string[] }[]
-  /** People whose section was not recognised or was left out. */
+  /** People the director chose to leave out. */
   skipped: RosterEntry[]
   /** Spots in the listed sections still without a name afterwards. */
   open: string[]
@@ -327,9 +360,9 @@ export function applyRoster(show: Show, plan: RosterPlan, opts: RosterOptions & 
   if (!opts.addExtra) return next
   for (const { section, names: people } of plan.extra) {
     let id = section
-    if (section.startsWith('new:')) {
-      const standard = SECTION_LIBRARY.find((s) => s.code === section.slice(4))!
-      next = addSection(next, standard)
+    const add = sectionToAdd(section, next.sections)
+    if (add) {
+      next = addSection(next, add)
       id = next.sections.at(-1)!.id
     }
     next = next.performers.some((p) => p.sectionId === id)

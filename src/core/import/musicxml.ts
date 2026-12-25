@@ -106,16 +106,21 @@ function readText(bytes: Uint8Array): string {
   }
 }
 
+/** A full band score is a few dozen megabytes unpacked. A small file can claim to hold anything. */
+const MOST = 300e6
+
 function unzipScore(bytes: Uint8Array): string {
   let files: Record<string, Uint8Array>
+  let room = MOST
   try {
-    files = unzipSync(bytes)
+    files = unzipSync(bytes, { filter: (file) => /\.xml$|\.musicxml$/i.test(file.name) && (room -= file.originalSize) >= 0 })
   } catch {
     throw new MusicFileError('This score file is damaged. Export it from your notation program again.')
   }
   const container = files['META-INF/container.xml']
   const path = container && find(readXml(readText(container)), 'rootfile')?.attrs['full-path']
   const score = (path && files[path]) || Object.entries(files).find(([name]) => /^(?!META-INF).*\.(musicxml|xml)$/i.test(name))?.[1]
+  if (room < 0) throw new MusicFileError('This score claims to be far larger than any score is, so it was not opened. Export it from your notation program again.')
   if (!score) throw new MusicFileError('There is no score inside this file. Export it from your notation program again.')
   return readText(score)
 }

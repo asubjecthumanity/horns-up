@@ -4,8 +4,8 @@ import { FIELD_PRESETS, fieldBounds } from '../field'
 import { dist, lerp } from '../geometry'
 import { newId } from '../ids'
 import type { DrillSet, FieldPresetId, FieldSpec, Music, Performer, PerformerId, Pt, Show } from '../types'
-import { readFrontToBack, readSideToSide, type AxisResult, type HashKind } from './coordinates'
-import { ImportError, type ParsedPerson, type ParsedShow } from './parsed'
+import { readFrontToBack, readSideToSide, type AxisReading, type AxisResult, type HashKind } from './coordinates'
+import { ImportError, type ParsedDot, type ParsedPerson, type ParsedShow } from './parsed'
 import { listWords, plural } from '../words'
 import { groupKey, groupSections, sectionFor, splitLabel, type SectionGroup } from './sections'
 import { compareSets } from './sheets'
@@ -29,7 +29,7 @@ export interface BuildOptions {
 
 export interface FindingLine { text: string; set?: number; people?: PerformerId[] }
 export interface Finding {
-  key: 'unread' | 'counts' | 'offField' | 'bigSteps' | 'duplicates' | 'hash' | 'noCounts' | 'firstCounts' | 'noStart' | 'holds' | 'leftRight' | 'unlabelled'
+  key: 'unread' | 'counts' | 'offField' | 'bigSteps' | 'duplicates' | 'hash' | 'noCounts' | 'firstCounts' | 'noStart' | 'holds' | 'leftRight' | 'unlabelled' | 'leftOut' | 'onLines' | 'noHolds' | 'shortCounts' | 'remark'
   /** 'check' may mean a wrong dot; 'note' says what was assumed. */
   level: 'check' | 'note'
   text: string
@@ -116,8 +116,46 @@ function orderSets(people: ParsedPerson[]): string[] {
   return order
 }
 
-const holdsOf = (parsed: ParsedShow, order: string[]): number[] =>
-  order.map((set) => parsed.people.flatMap((p) => p.dots.find((d) => d.set === set && d.hold !== undefined) ?? [])[0]?.hold ?? 0).map((h) => Math.min(h, 999))
+/** Null where nothing says whether anyone holds. */
+function holdsOf(parsed: ParsedShow, order: string[]): (number | null)[] {
+  const holds = new Map<string, number>()
+  for (const d of parsed.people.flatMap((p) => p.dots)) if (d.hold !== undefined && !holds.has(d.set)) holds.set(d.set, Math.min(d.hold, 999))
+  return order.map((set) => holds.get(set) ?? null)
+}
+
+/** The measures printed for each set, as first and last. */
+function measuresOf(parsed: ParsedShow): Map<string, [number, number]> {
+  const out = new Map<string, [number, number]>()
+  for (const d of parsed.people.flatMap((p) => p.dots)) {
+    const m = d.measure.match(/^\D*(\d{1,4})(?:\s*[-–]\s*(\d{1,4}))?\s*$/)
+    if (m && !out.has(d.set)) out.set(d.set, [Number(m[1]), Number(m[2] ?? m[1])])
+  }
+  return out
+}
+
+/** Every set starts in the measure after the one before it ended. */
+const adjoining = (measureOf: Map<string, [number, number]>, order: string[]): boolean =>
+  order.every((set, i) => i < 2 || (measureOf.has(set) && measureOf.has(order[i - 1]!) && measureOf.get(set)![0] === measureOf.get(order[i - 1]!)![1] + 1))
+
+/** Sets that have more music than counts, going by the measures printed beside them. */
+function shortSets(order: string[], sets: DrillSet[], measureOf: Map<string, [number, number]>): FindingLine[] {
+  const list = sets.flatMap((set, i) => {
+    const range = measureOf.get(order[i]!)
+    return i && range && range[1] >= range[0] ? [{ set: i, range, bars: range[1] - range[0] + 1, counts: set.counts + set.hold }] : []
+  })
+  const usual = new Map<number, number>()
+  for (const l of list) usual.set(l.counts / l.bars, (usual.get(l.counts / l.bars) ?? 0) + 1)
+  const [beats = 0, votes = 0] = [...usual].sort((a, b) => b[1] - a[1])[0] ?? []
+  if (!Number.isInteger(beats) || beats < 2 || votes < Math.max(3, list.length * 0.6)) return []
+  return list.flatMap((l, k): FindingLine[] => {
+    const next = list[k + 1]
+    const between = next?.set === l.set + 1 ? next.range[0] - l.range[1] - 1 : 0
+    return [
+      ...(l.counts < l.bars * beats ? [{ set: l.set, text: `Set ${order[l.set]} lists ${plural(l.counts, 'count')} over ${plural(l.bars, 'measure')}, which is room for ${l.bars * beats}.` }] : []),
+      ...(between > 0 ? [{ set: l.set, text: `After set ${order[l.set]}, measure${between > 1 ? 's' : ''} ${l.range[1] + 1}${between > 1 ? ` to ${l.range[1] + between}` : ''} ${between > 1 ? 'belong' : 'belongs'} to no set.` }] : []),
+    ]
+  })
+}
 
 interface Vote { counts: number | null; others: Map<number, ParsedPerson[]> }
 
@@ -138,13 +176,7 @@ function votedCounts(parsed: ParsedShow, order: string[]): Vote[] {
 }
 
 /** Measure numbers and counts together give the metre, when every set lands on a barline. */
-function metersFrom(parsed: ParsedShow, order: string[], sets: DrillSet[], holds: number[]): Music['meters'] | null {
-  const measureOf = new Map<string, [number, number]>()
-  for (const p of parsed.people)
-    for (const d of p.dots) {
-      const m = d.measure.match(/^\D*(\d{1,4})(?:\s*[-–]\s*(\d{1,4}))?\s*$/)
-      if (m && !measureOf.has(d.set)) measureOf.set(d.set, [Number(m[1]), Number(m[2] ?? m[1])])
-    }
+function metersFrom(measureOf: Map<string, [number, number]>, order: string[], sets: DrillSet[], holds: (number | null)[]): Music['meters'] | null {
   const meters: Music['meters'] = []
   let count = sets[0]!.hold
   let expected: number | null = null
@@ -153,7 +185,7 @@ function metersFrom(parsed: ParsedShow, order: string[], sets: DrillSet[], holds
     const range = measureOf.get(order[i]!)
     if (range && range[1] >= range[0]) {
       // A table with its own hold column counts the hold into the measures.
-      const beats = (set.counts + holds[i]!) / (range[1] - range[0] + 1)
+      const beats = (set.counts + (holds[i] ?? 0)) / (range[1] - range[0] + 1)
       if (!Number.isInteger(beats) || beats < 1 || beats > 12) return null
       if (meters.at(-1)?.beats !== beats || range[0] !== expected) meters.push({ count, beats, unit: 4, measure: range[0] })
       expected = range[1] + 1
@@ -166,16 +198,17 @@ function metersFrom(parsed: ParsedShow, order: string[], sets: DrillSet[], holds
 
 // ───────────────────────── The show
 
-export function buildShow(parsed: ParsedShow, options: BuildOptions): Built {
+export function buildShow(source: ParsedShow, options: BuildOptions): Built {
   const { field } = options
-  const order = orderSets(parsed.people)
-  if (!parsed.people.length || !order.length) throw new ImportError('No performers with dots were found.')
-  if (parsed.people.length > MOST_PEOPLE) throw new ImportError(`This has ${parsed.people.length} performers. The most that can be brought in is ${MOST_PEOPLE}.`)
+  const { parsed, lost, readDot } = placeable(source, field)
+  const { people } = parsed
+  const order = orderSets(people)
+  if (people.length > MOST_PEOPLE) throw new ImportError(`This has ${people.length} performers. The most that can be brought in is ${MOST_PEOPLE}.`)
   if (order.length > MOST_SETS) throw new ImportError(`This has ${order.length} sets. The most that can be brought in is ${MOST_SETS}.`)
   const findings: Finding[] = []
   const find = (key: Finding['key'], level: Finding['level'], text: string, lines: FindingLine[] = []): void => void findings.push({ key, level, text, lines })
 
-  const { sections, performers, idOf, twins } = castOf(parsed.people, options.groups)
+  const { sections, performers, idOf, twins } = castOf(people, options.groups)
   const labels = new Map(performers.map((p) => [p.id, p.label ?? `${sections.find((s) => s.id === p.sectionId)!.code}${p.number}`]))
   const nameOf = (p: ParsedPerson): string => labels.get(idOf.get(p)!)!
 
@@ -195,24 +228,18 @@ export function buildShow(parsed: ParsedShow, options: BuildOptions): Built {
   const top = options.countsAre === 'toHere' ? (raw[0] ?? 0) : 0
   const tail = options.countsAre === 'toNext' ? (raw.at(-1) ?? 0) : 0
 
-  // Where everyone stands. Each different phrase is read once.
-  const sideCache = new Map<string, AxisResult>()
-  const depthCache = new Map<string, AxisResult>()
-  const once = (cache: Map<string, AxisResult>, text: string, read: (t: string, f: FieldSpec) => AxisResult): AxisResult => {
-    const hit = cache.get(text) ?? read(text, field)
-    cache.set(text, hit)
-    return hit
-  }
+  // Where everyone stands
   const unread: FindingLine[] = parsed.unread.map((u) => ({ text: `${sentence(u.where)}: “${u.text}” ${u.why}.` }))
   const noStart: FindingLine[] = []
   let holds = 0
+  let [written, onYardLine, onMark] = [0, 0, 0]
   let leftRight = false
   const strangers = new Map<HashKind, number>()
   const own = field.preset === 'highSchoolExact' ? 'highSchool' : field.preset
   const positions: Record<PerformerId, Pt>[] = order.map(() => ({}))
   const setAt = new Map(order.map((s, i) => [s, i]))
 
-  for (const person of parsed.people) {
+  for (const person of people) {
     const id = idOf.get(person)!
     const spots: (Pt | undefined)[] = order.map(() => undefined)
     const listed = new Map<number, number | null>()
@@ -225,26 +252,24 @@ export function buildShow(parsed: ParsedShow, options: BuildOptions): Built {
         continue
       }
       listed.set(i, dot.counts)
-      if (dot.at) {
-        spots[i] = dot.at
+      const read = readDot(dot)
+      if ('why' in read) {
+        skip(read.why)
         continue
       }
-      const x = once(sideCache, dot.side, readSideToSide)
-      const y = once(depthCache, dot.depth, readFrontToBack)
-      if (!x.ok || !y.ok) {
-        skip(!x.ok ? x.why : (y as { why: string }).why)
-        continue
-      }
+      spots[i] = read.at
+      if (!read.words) continue
+      const { x, y } = read.words
       leftRight ||= !!x.leftRight
       if (y.hash && y.hash !== own && field.preset !== 'custom') strangers.set(y.hash, (strangers.get(y.hash) ?? 0) + 1)
-      spots[i] = { x: x.value, y: y.value }
+      written++
+      if (Math.abs(x.value / 8 - Math.round(x.value / 8)) < 1e-6) onYardLine++
+      if (y.distance === 0) onMark++
     }
 
     const first = spots.findIndex((s) => s)
-    if (first < 0) {
-      noStart.push({ text: `${nameOf(person)} has no readable dot, so they stand on the 50 at the front side line.`, people: [id] })
-    } else if (first > 0) noStart.push({ text: `${nameOf(person)} has no dot before set ${order[first]}, so they wait at that spot.`, set: 0, people: [id] })
-    let last = spots[first] ?? { x: 0, y: 0 }
+    if (first > 0) noStart.push({ text: `${nameOf(person)} has no dot before set ${order[first]}, so they wait at that spot.`, set: 0, people: [id] })
+    let last = spots[first]!
     for (let i = 0; i < order.length; i++) {
       let here = spots[i]
       if (!here) {
@@ -281,17 +306,23 @@ export function buildShow(parsed: ParsedShow, options: BuildOptions): Built {
   const listedHolds = holdsOf(parsed, order)
   const sets = order.map((name, i): DrillSet => ({
     ...emptySet(name, counts[i]!),
-    hold: listedHolds[i]! + (i === 0 ? top : i === order.length - 1 ? tail : 0),
+    hold: (listedHolds[i] ?? 0) + (i === 0 ? top : i === order.length - 1 ? tail : 0),
     positions: positions[i]!,
     subset: i > 0 && /^\d+[A-Z]+$/.test(name),
   }))
   const base = newShow({ title: options.title || parsed.title || 'Imported show', field, sections })
   const show: Show = { ...base, performers, sets }
-  const meters = metersFrom(parsed, order, sets, listedHolds)
+  const measureOf = measuresOf(parsed)
+  const meters = metersFrom(measureOf, order, sets, listedHolds)
   if (meters) show.music = { ...show.music, meters }
 
   // What to look at, most serious first
   if (unread.length) find('unread', 'check', `${plural(unread.length, 'row')} could not be read and ${unread.length === 1 ? 'was' : 'were'} skipped. Where a dot is missing, the performer holds the last one.`, unread)
+  if (lost.length) find('leftOut', 'check', `${plural(lost.length, 'performer')} had no dot that could be read, so ${lost.length === 1 ? 'that performer was' : 'they were'} left out.`, lost.map((text) => ({ text })))
+  for (const r of parsed.remarks) find('remark', r.level, r.text)
+  // Nobody drills a whole show without once standing between the lines.
+  const stuck = written < 40 ? [] : [...(onYardLine > written * 0.97 ? ['yard line'] : []), ...(onMark > written * 0.97 ? ['hash or side line'] : [])]
+  if (stuck.length) find('onLines', 'check', `Every dot is exactly on a ${stuck.join(' and on a ')}. The steps may be in a part of the file that was not read.`)
   if (noStart.length) find('noStart', 'check', `${plural(noStart.length, 'performer')} ${noStart.length === 1 ? 'has' : 'have'} no dot at the start of the show.`, noStart)
   if (twins.length) find('duplicates', 'check', `${plural(twins.length, 'label')} ${twins.length === 1 ? 'is' : 'are'} used by more than one performer. The extra ones were renamed.`, twins.map((t) => ({ text: t.text, set: 0, people: t.people })))
   const off = offField(show, labels)
@@ -306,12 +337,56 @@ export function buildShow(parsed: ParsedShow, options: BuildOptions): Built {
   }
   if (lines.length) find('counts', 'check', `Performers disagree about the counts in ${plural(new Set(lines.map((l) => l.set)).size, 'set')}. The most common number was used.`, lines)
   if (unknown.length) find('noCounts', 'check', `No counts were found for ${unknown.length > 6 ? plural(unknown.length, 'set') : `${unknown.length === 1 ? 'set' : 'sets'} ${listWords(unknown)}`}, so 8 was used.`)
+  const short = shortSets(order, sets, measureOf)
+  if (short.length) find('shortCounts', 'check', `${plural(short.length, 'set')} ${short.length === 1 ? 'has' : 'have'} more measures than counts. The band probably holds there. Add those counts as a hold, or everything after comes too early for the music.`, short)
+  // Counts since the show began have the holds in them, and measures that all add up leave no room for one.
+  else if (order.length > 2 && listedHolds.every((h) => h === null) && options.countsAre !== 'running' && !(meters && adjoining(measureOf, order)))
+    find('noHolds', 'note', 'The file does not say where the band holds. If it does hold anywhere, add those counts to the set, or everything after comes too early for the music.')
   if (top) find('firstCounts', 'note', `Set ${order[0]} lists ${top} counts. Nobody moves into the opening set, so they became a hold at the start.`)
-  if (holds) find('holds', 'note', `${plural(holds, 'row')} ${holds === 1 ? 'is' : 'are'} missing from the file. Those performers hold where they were.`)
-  const bare = parsed.people.filter((p) => !p.label).length
+  if (holds) find('holds', holds > people.length * order.length * 0.1 ? 'check' : 'note', `${plural(holds, 'row')} ${holds === 1 ? 'is' : 'are'} missing from the file. Those performers hold where they were.`)
+  const bare = people.filter((p) => !p.label).length
   if (bare) find('unlabelled', 'note', `${plural(bare, 'performer')} had no label and got ${bare === 1 ? 'a number' : 'numbers'}.`)
   if (leftRight) find('leftRight', 'note', 'Left was read as side 1, the left side seen from the stands. If the picture looks mirrored, switch on “Swap left and right”.')
   return { show, findings }
+}
+
+type Read = { at: Pt; words?: { x: AxisReading; y: AxisReading } } | { why: string }
+
+/** Sets apart the people who have a dot. Somebody with none is left out and named, never stood on a spot nobody wrote down. */
+function placeable(source: ParsedShow, field: FieldSpec): { parsed: ParsedShow; lost: string[]; readDot: (dot: ParsedDot) => Read } {
+  // Each different phrase is read once.
+  const sides = new Map<string, AxisResult>()
+  const depths = new Map<string, AxisResult>()
+  const once = (cache: Map<string, AxisResult>, text: string, read: (t: string, f: FieldSpec) => AxisResult): AxisResult => {
+    const hit = cache.get(text) ?? read(text, field)
+    cache.set(text, hit)
+    return hit
+  }
+  const readDot = (dot: ParsedDot): Read => {
+    if (dot.at) return { at: dot.at }
+    const x = once(sides, dot.side, readSideToSide)
+    const y = once(depths, dot.depth, readFrontToBack)
+    return !x.ok ? { why: x.why } : !y.ok ? { why: y.why } : { at: { x: x.value, y: y.value }, words: { x, y } }
+  }
+  const lost: string[] = []
+  let [placed, missed, example] = [0, source.unread.length, source.unread[0] ? `“${source.unread[0].text}” ${source.unread[0].why}.` : '']
+  const people = source.people.filter((p) => {
+    let first = ''
+    let found = 0
+    for (const dot of p.dots) {
+      const read = readDot(dot)
+      if ('at' in read) found++
+      else first ||= `“${[dot.side, dot.depth].filter(Boolean).join(' | ').slice(0, 110)}” ${read.why}.`
+    }
+    placed += found
+    missed += p.dots.length - found
+    example ||= first
+    if (!found) lost.push(`${p.label || p.name || p.id || 'Somebody'} (${p.where}): ${first}`)
+    return found > 0
+  })
+  if (!placed) throw new ImportError(`No performers with dots were found.${example ? ` ${example}` : ''}`)
+  if (missed > placed / 2) throw new ImportError(`Only ${placed} of ${placed + missed} dots could be read, and the rest would be guesses. For example, ${example}`)
+  return { parsed: { ...source, people }, lost, readDot }
 }
 
 const sentence = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
@@ -358,13 +433,13 @@ export function castOf(people: ParsedPerson[], groups: SectionGroup[]): Cast {
     taken[section]!.add(number)
     const whole = `${sections[section]!.code}${number}`
     const keep = person.section && !code ? keepPlain : whole !== person.label.toUpperCase()
-    made.push({ section, performer: { id, sectionId: sections[section]!.id, number, ...(person.name && { name: person.name }), ...(keep && whole !== person.label && { label: person.label }) } })
+    made.push({ section, performer: { id, sectionId: sections[section]!.id, number, ...(person.name && { name: person.name }), ...(person.vacant && { vacant: true }), ...(keep && whole !== person.label && { label: person.label }) } })
   }
   for (const { person, id, section, label } of late) {
     let number = 1
     while (taken[section]!.has(number)) number++
     taken[section]!.add(number)
-    made.push({ section, performer: { id, sectionId: sections[section]!.id, number, ...(person.name && { name: person.name }), ...(label && { label }) } })
+    made.push({ section, performer: { id, sectionId: sections[section]!.id, number, ...(person.name && { name: person.name }), ...(person.vacant && { vacant: true }), ...(label && { label }) } })
   }
   made.sort((a, b) => a.section - b.section || a.performer.number - b.performer.number)
   return { sections, performers: made.map((m) => m.performer), idOf, twins }

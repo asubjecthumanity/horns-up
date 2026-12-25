@@ -9,7 +9,7 @@ import { Button, Dialog, Field, NumberInput } from '@app/ui/kit'
 import { SymbolMark } from './SymbolMark'
 import './people.css'
 
-/** Adds a whole group at once. For one new student mid-season, the Rewrite guide finds them a place instead. */
+/** Adds a whole group at once. For one new student mid-season, RewriteDialog finds them a place instead. */
 export function AddPeople({ sectionId, onClose, onCustom, onAdded }: { sectionId?: Id; onClose: () => void; onCustom: () => void; onAdded: (sectionId: Id) => void }): ReactNode {
   const show = useStore((s) => s.show)
   const have = show.sections

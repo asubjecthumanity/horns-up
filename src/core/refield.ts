@@ -39,7 +39,7 @@ export function refield(show: Show, field: FieldSpec, opts: RefieldOptions): Sho
       case 'curve':
         return { ...m, bend: m.bend * k }
       case 'follow':
-        return { ...m, path: m.path.map(at) }
+        return { ...m, path: m.path.map(at), ...(m.trail && { trail: m.trail.map(at) }) }
       case 'gate':
         return { ...m, pivot: at(m.pivot) }
       case 'waypoints':

@@ -7,9 +7,22 @@ import { useStore } from '@app/state/store'
 import { Button, Select } from '@app/ui/kit'
 import './people.css'
 
-const PREVIEW = 6
+const PREVIEW = 4
 
-export interface Reading { entries: RosterEntry[]; map: SectionMap }
+export interface Reading {
+  entries: RosterEntry[]
+  map: SectionMap
+  /** Written sections nobody has settled yet: unknown, or a guess worth a look. */
+  check: string[]
+}
+export const EMPTY: Reading = { entries: [], map: {}, check: [] }
+
+/** Takes the director to the first section that needs an answer, wherever it is in a long list. */
+export function goToSection(which: 'lost' | 'open'): void {
+  const box = document.querySelector<HTMLElement>(`.rr-map [data-${which}='true'] select`)
+  box?.scrollIntoView({ block: 'center' })
+  box?.focus()
+}
 
 /** Turns pasted text or a file into names and sections, showing its reading so mistakes are caught before they land. */
 export function RosterReader({ sections, onRead }: { sections: readonly Section[]; onRead: (reading: Reading) => void }): ReactNode {
@@ -21,10 +34,11 @@ export function RosterReader({ sections, onRead }: { sections: readonly Section[
   const roles = fixed.roles?.length === table.roles.length ? fixed.roles : table.roles
   const entries = useMemo(() => entriesOf(table, roles), [table, roles])
   const guess = useMemo(() => guessSections(entries, sections), [entries, sections])
-  const map = useMemo(() => Object.fromEntries(Object.keys(guess).map((k) => [k, fixed.map[k] ?? guess[k]!])), [guess, fixed.map])
+  const map = useMemo(() => ({ ...guess.map, ...fixed.map }), [guess, fixed.map])
+  const open = useMemo(() => guess.check.filter((k) => !(k in fixed.map)), [guess, fixed.map])
   const latest = useRef(onRead)
   latest.current = onRead
-  useEffect(() => latest.current({ entries, map }), [entries, map])
+  useEffect(() => latest.current({ entries, map, check: open }), [entries, map, open])
 
   const read = (next: string): void => {
     setText(next)
@@ -56,7 +70,18 @@ export function RosterReader({ sections, onRead }: { sections: readonly Section[
     ...sections.map((s) => ({ value: s.id, label: s.name })),
     ...SECTION_LIBRARY.filter((l) => !sections.some((s) => s.name === l.name)).map((l) => ({ value: `new:${l.code}`, label: sections.length ? `New section: ${l.name}` : l.name })),
   ]
-  const raw = Object.keys(map)
+  const own = [...new Set(Object.values(guess.map).filter((to) => to.startsWith('own:')))].map((to) => ({ value: to, label: `New section: ${to.slice(4)}` }))
+  const written = Object.keys(guess.map)
+  const settled = written.filter((k) => !guess.check.includes(k))
+  const tidied = entries.filter((e) => e.typed)
+  const nameless = table.rows.length - entries.length
+  const row = (k: string): ReactNode => (
+    <label key={k} data-lost={!map[k]} data-open={open.includes(k)}>
+      <span className="truncate" title={k}>{k || 'No section'}</span>
+      <span className="quiet-text">{counts.get(k)}</span>
+      <Select label={`${k || 'People without a section'} go to`} value={map[k] || 'skip'} options={[...targets, ...own]} onChange={(v) => setFixed((f) => ({ ...f, map: { ...f.map, [k]: v === 'skip' ? '' : v } }))} />
+    </label>
+  )
   return (
     <div className="rr">
       <div className="rr-in" data-over={over} onDragOver={(e) => {
@@ -95,17 +120,20 @@ export function RosterReader({ sections, onRead }: { sections: readonly Section[
           {table.rows.length > PREVIEW && <p className="quiet-text">and {plural(table.rows.length - PREVIEW, 'more row')}</p>}
         </div>
       )}
-      {entries.length > 0 && (
-        <div className="rr-map">
-          {raw.map((k) => (
-            <label key={k} data-lost={!map[k]}>
-              <span className="truncate">{k || 'No section given'}</span>
-              <span className="quiet-text">{counts.get(k)}</span>
-              <Select label={`${k || 'People without a section'} go to`} value={map[k] || 'skip'} options={targets} onChange={(v) => setFixed((f) => ({ ...f, map: { ...f.map, [k]: v === 'skip' ? '' : v } }))} />
-            </label>
-          ))}
+      {entries.length > 0 && nameless > 0 && <p className="quiet-text">{plural(nameless, 'row has', 'rows have')} no name and {nameless === 1 ? 'is' : 'are'} skipped.</p>}
+      {guess.check.length > 0 && entries.length > 0 && (
+        <div className="rr-map" role="group" aria-labelledby="rr-check">
+          <p id="rr-check" className="sd-note"><strong>Check {guess.check.length === 1 ? 'this section' : 'these sections'}.</strong> Say where these people belong. Nobody is left out unless you choose it.</p>
+          {guess.check.map(row)}
         </div>
       )}
+      {tidied.length > 0 && (
+        <details className="rr-names">
+          <summary>{plural(tidied.length, 'name')} tidied{tidied.length > 1 ? ', like' : ':'} {tidied[0]!.name}</summary>
+          <ul>{tidied.map((e, i) => <li key={i}><span>{e.typed}</span> is now <strong>{e.name}</strong></li>)}</ul>
+        </details>
+      )}
+      {settled.length > 0 && entries.length > 0 && <div className="rr-map">{settled.map(row)}</div>}
     </div>
   )
 }

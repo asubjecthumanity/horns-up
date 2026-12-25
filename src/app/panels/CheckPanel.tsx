@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { Problem, ProblemKind } from '@core/checks'
-import { fixesFor, type Fix } from '@core/fixes'
+import { repairsFor, whatToTry, type Fix } from '@core/fixes'
 import { compileShow } from '@core/motion'
 import { COACH_KINDS, coachNotes, quietKind, type CoachKind, type CoachNote } from '@core/spacing'
 import type { Limits, Show } from '@core/types'
@@ -29,6 +29,7 @@ export function CheckPanel(): ReactNode {
   const groups = useMemo(() => bySet(shown), [shown.length, show, scope, serious, index])
   const notes = useMemo(() => coachNotes(show), [show])
   const worthALook = notes.filter((n) => scope === 'show' || n.setIndex === index)
+  const most = groups.length > 1 ? groups.reduce((a, b) => (sizeOf(b) > sizeOf(a) ? b : a)) : null
 
   return (
     <>
@@ -37,7 +38,12 @@ export function CheckPanel(): ReactNode {
         <Field label="Only what cannot be marched" row><Switch label="Only what cannot be marched" on={serious} onChange={setSerious} /></Field>
       </div>
 
-      {groups.map((g) => <SetProblems key={show.sets[g.index]!.id} show={show} group={g} active={active} onPick={setActive} />)}
+      {most && (
+        <div className="section">
+          <p className="quiet-text">In show order. The most to fix is in <button type="button" className="sp-link" onClick={() => jumpTo(show.sets[most.index]!.id)}>set {show.sets[most.index]!.name}</button>.</p>
+        </div>
+      )}
+      {groups.map((g) => <SetProblems key={show.sets[g.index]!.id} show={show} group={g} most={g === most} active={active} onPick={setActive} />)}
       {!groups.length && (
         <div className="section sp-clear">
           {show.performers.length > 0 && <Icon name="check" size={20} />}
@@ -56,26 +62,34 @@ export function CheckPanel(): ReactNode {
 
 // ───────────────────────── Problems, set by set
 
-interface Group { index: number; clusters: Problem[][]; stops: number }
+interface Group { index: number; clusters: Problem[][] }
 
-/** Sets with the worst trouble first; inside a set, what cannot be marched comes first. */
+const sizeOf = (g: Group): number => g.clusters.flat().length
+
+const listId = (setId: string): string => `check-${setId}`
+function jumpTo(setId: string): void {
+  const list = document.getElementById(listId(setId))
+  list?.closest('.section')?.scrollIntoView({ block: 'start' })
+  list?.querySelector('button')?.focus({ preventScroll: true })
+}
+
+/** In show order, the way a rehearsal runs; inside a set, what cannot be marched comes first. */
 function bySet(problems: Problem[]): Group[] {
   const sets = new Map<number, Problem[]>()
   for (const p of problems) sets.set(p.setIndex, [...(sets.get(p.setIndex) ?? []), p])
   return [...sets]
     .map(([index, list]): Group => {
       const kinds = KIND_ORDER.map((k) => list.filter((p) => p.kind === k).sort((a, b) => a.value - b.value)).filter((l) => l.length)
-      return { index, clusters: kinds.flatMap((l) => (l.length > FEW ? [l] : l.map((p) => [p]))), stops: list.filter((p) => p.level === 'stop').length }
+      return { index, clusters: kinds.flatMap((l) => (l.length > FEW ? [l] : l.map((p) => [p]))) }
     })
-    .sort((a, b) => b.stops - a.stops || b.clusters.flat().length - a.clusters.flat().length || a.index - b.index)
+    .sort((a, b) => a.index - b.index)
 }
 
-function SetProblems({ show, group, active, onPick }: { show: Show; group: Group; active: string | null; onPick: (key: string | null) => void }): ReactNode {
+function SetProblems({ show, group, most, active, onPick }: { show: Show; group: Group; most: boolean; active: string | null; onPick: (key: string | null) => void }): ReactNode {
   const set = show.sets[group.index]!
-  const n = group.clusters.flat().length
   return (
-    <Block title={`Set ${set.name}`} aside={plural(n, 'problem')}>
-      <ul className="sp-list">
+    <Block title={`Set ${set.name}`} aside={`${plural(sizeOf(group), 'problem')}${most ? ', the most' : ''}`}>
+      <ul className="sp-list" id={listId(set.id)}>
         {group.clusters.map((list) => list.length === 1
           ? <ProblemRow key={list[0]!.key} show={show} problem={list[0]!} active={active} onPick={onPick} />
           : <ProblemCluster key={list[0]!.kind} show={show} list={list} active={active} onPick={onPick} />)}
@@ -86,8 +100,9 @@ function SetProblems({ show, group, active, onPick }: { show: Show; group: Group
 
 function ProblemCluster({ show, list, active, onPick }: { show: Show; list: Problem[]; active: string | null; onPick: (key: string | null) => void }): ReactNode {
   const [open, setOpen] = useState(false)
-  const key = `all:${list[0]!.key}`
   const worst = list[0]!
+  // Not named after a person: once a repair has cleared the worst pair, what is left should stay open.
+  const key = `all:${show.sets[worst.setIndex]!.id}:${worst.kind}`
   return (
     <li>
       <div className="sp-problem" data-level={list.some((p) => p.level === 'stop') ? 'stop' : 'look'} data-active={active === key}>
@@ -97,7 +112,7 @@ function ProblemCluster({ show, list, active, onPick }: { show: Show; list: Prob
         }}>{describeProblems(show, list)}</button>
         <button type="button" className="sp-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide' : `Show ${list.length}`}</button>
       </div>
-      {active === key && <Fixes show={show} problem={worst} all={list} />}
+      {active === key && <Fixes show={show} list={list} />}
       {open && <ul className="sp-list sp-nested">{list.map((p) => <ProblemRow key={p.key} show={show} problem={p} active={active} onPick={onPick} />)}</ul>}
     </li>
   )
@@ -113,14 +128,38 @@ function ProblemRow({ show, problem, active, onPick }: { show: Show; problem: Pr
           goToProblem(show, problem)
         }}>{describeProblem(show, problem)}</button>
       </div>
-      {on && <Fixes show={show} problem={problem} all={[problem]} />}
+      {on && <Fixes show={show} list={[problem]} />}
     </li>
   )
 }
 
-/** Repairs that were tried and do help, worked out only for the problem being looked at. */
-function Fixes({ show, problem, all }: { show: Show; problem: Problem; all: Problem[] }): ReactNode {
-  const fixes = useMemo(() => fixesFor(show, problem), [show, problem])
+/** Repairs that were tried and do help. Looking for them goes on in the gaps between other work, so the window never waits. */
+function useRepairs(show: Show, list: Problem[]): { fixes: Fix[]; busy: boolean } {
+  const [state, setState] = useState<{ fixes: Fix[]; busy: boolean }>({ fixes: [], busy: true })
+  const which = list.map((p) => p.key).join()
+  useEffect(() => {
+    const tries = repairsFor(show, list)
+    let fixes: Fix[] = []
+    let timer = 0
+    const next = (): void => {
+      const until = performance.now() + 12
+      let r = tries.next()
+      while (!r.done && !r.value && performance.now() < until) r = tries.next()
+      if (r.value) fixes = [...fixes, r.value]
+      setState({ fixes, busy: !r.done })
+      if (!r.done) timer = window.setTimeout(next, 0)
+    }
+    setState({ fixes, busy: true })
+    timer = window.setTimeout(next, 0)
+    return () => window.clearTimeout(timer)
+  }, [show, which])
+  return state
+}
+
+function Fixes({ show, list }: { show: Show; list: Problem[] }): ReactNode {
+  const { fixes, busy } = useRepairs(show, list)
+  const advice = busy ? null : whatToTry(list[0]!.kind, fixes)
+  const id = useId()
   const use = (f: Fix): void => {
     const s = useStore.getState()
     // The offer was worked out on the show as it was a moment ago; never lay it over newer work.
@@ -130,8 +169,14 @@ function Fixes({ show, problem, all }: { show: Show; problem: Problem; all: Prob
   }
   return (
     <div className="sp-fixes">
-      {fixes.map((f) => <Button key={f.label} onClick={() => use(f)}>{f.label}</Button>)}
-      <Button look="quiet" onClick={() => hush(all.map((p) => p.key))}>{all.length > 1 ? 'I meant all of these' : 'I meant this'}</Button>
+      {fixes.map((f, i) => (
+        <div key={f.label} className="sp-fix">
+          <Button aria-describedby={f.change && `${id}${i}`} onClick={() => use(f)}>{f.label}</Button>
+          {f.change && <p id={`${id}${i}`}><b>{f.change}</b>{f.how && <span className="quiet-text"> {f.how}</span>}</p>}
+        </div>
+      ))}
+      <p className="quiet-text" role="status">{busy ? 'Looking for repairs…' : advice}</p>
+      <Button look="quiet" onClick={() => hush(list.map((p) => p.key))}>{list.length > 1 ? 'I meant all of these' : 'I meant this'}</Button>
     </div>
   )
 }

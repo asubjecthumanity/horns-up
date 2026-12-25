@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { newId } from '@core/ids'
 import { mapSet, updateSet } from '@core/ops'
 import type { DrillSet, Show, TextNote } from '@core/types'
-import { audienceWords, NOTE_GROUPS, plural } from '@core/words'
+import { NOTE_GROUPS, plural } from '@core/words'
 import { useStore } from '@app/state/store'
 import { Button, Field, IconButton, Select, Switch, TextInput } from '@app/ui/kit'
+import { audienceName, isHeard } from '@share/words'
 import { edit } from './actions'
 import { Block } from './parts'
 
@@ -61,13 +62,14 @@ function SetNotes({ show, set }: { show: Show; set: DrillSet }): ReactNode {
         <ul className="sp-list">
           {set.notes.map((n, i) => (
             <li key={n.id} className="sp-note">
-              <TextInput label={`Note for ${audienceWords(show, n.audience)}`} lines={Math.min(5, Math.max(1, Math.ceil(n.text.length / 40)))} value={n.text} onCommit={(text) => change(text.trim() ? 'Edit note' : 'Delete note', (notes) => (text.trim() ? notes.map((x) => (x.id === n.id ? { ...x, text: text.trim() } : x)) : notes.filter((x) => x.id !== n.id)))} />
+              <TextInput label={`Note for ${audienceName(n.audience, show)}`} lines={Math.min(5, Math.max(1, Math.ceil(n.text.length / 40)))} value={n.text} onCommit={(text) => change(text.trim() ? 'Edit note' : 'Delete note', (notes) => (text.trim() ? notes.map((x) => (x.id === n.id ? { ...x, text: text.trim() } : x)) : notes.filter((x) => x.id !== n.id)))} />
               <div className="line">
-                <span className="grow"><Select label="Who this note is for" value={audiences(show).some((a) => a.value === n.audience) ? n.audience : 'all'} options={audiences(show)} onChange={(to) => change('Change note', (notes) => notes.map((x) => (x.id === n.id ? { ...x, audience: to } : x)))} /></span>
+                <span className="grow"><Select label="Who this note is for" value={n.audience} options={audiences(show).some((a) => a.value === n.audience) ? audiences(show) : [{ value: n.audience, label: audienceName(n.audience, show) }, ...audiences(show)]} onChange={(to) => change('Change note', (notes) => notes.map((x) => (x.id === n.id ? { ...x, audience: to } : x)))} /></span>
                 <IconButton icon="up" label="Move note up" disabled={i === 0} onClick={() => move(i, -1)} />
                 <IconButton icon="down" label="Move note down" disabled={i === set.notes.length - 1} onClick={() => move(i, 1)} />
                 <IconButton icon="trash" label="Delete note" onClick={() => change('Delete note', (notes) => notes.filter((x) => x.id !== n.id))} />
               </div>
+              {show.performers.length > 0 && !isHeard(n.audience, show) && <p className="quiet-text" data-warn="true">Nobody gets this note now. Choose who it is for, or delete it.</p>}
             </li>
           ))}
         </ul>
@@ -81,6 +83,10 @@ function SetNotes({ show, set }: { show: Show; set: DrillSet }): ReactNode {
 /** A way through every set that has notes, so a read-through does not mean opening sets one by one. */
 function Elsewhere({ show, index }: { show: Show; index: number }): ReactNode {
   const others = show.sets.flatMap((s, i) => (i !== index && s.notes.length ? [{ s, i }] : []))
+  const lost = useMemo(() => {
+    const audiences = new Set(show.sets.flatMap((s) => s.notes.map((n) => n.audience)))
+    return new Set(show.performers.length ? [...audiences].filter((a) => !isHeard(a, show)) : [])
+  }, [show])
   if (!others.length) return null
   return (
     <Block title="Other sets with notes" fold aside={String(others.length)}>
@@ -88,7 +94,7 @@ function Elsewhere({ show, index }: { show: Show; index: number }): ReactNode {
         {others.map(({ s, i }) => (
           <li key={s.id}>
             <button type="button" className="sp-row-btn" onClick={() => useStore.getState().goToSet(i)}>
-              <b>Set {s.name}</b>
+              <b>Set {s.name}{s.notes.some((n) => lost.has(n.audience)) && ', a note nobody gets'}</b>
               <span className="sp-clip">{s.notes.map((n) => n.text).join('. ')}</span>
             </button>
           </li>

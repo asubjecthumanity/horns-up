@@ -63,6 +63,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }): ReactNode {
       <ReviewStep
         source={step.source} choices={step.choices} onClose={onClose}
         onChange={(patch) => setStep({ ...step, choices: { ...step.choices, ...patch } })}
+        onSource={(source) => setStep({ ...step, source })}
         onBack={step.source.kind === 'table' ? () => setStep({ at: 'columns', source: step.source as Extract<Source, { kind: 'table' }> }) : startOver}
       />
     )
@@ -104,7 +105,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }): ReactNode {
   )
 }
 
-function ReviewStep({ source, choices, onChange, onBack, onClose }: { source: Source; choices: Choices; onChange: (patch: Partial<Choices>) => void; onBack: () => void; onClose: () => void }): ReactNode {
+function ReviewStep({ source, choices, onChange, onSource, onBack, onClose }: { source: Source; choices: Choices; onChange: (patch: Partial<Choices>) => void; onSource: (source: Source) => void; onBack: () => void; onClose: () => void }): ReactNode {
   const result = useResult(source, choices)
   const back = <span className="left"><Button onClick={onBack}>{source.kind === 'table' ? 'Back to the columns' : 'Choose something else'}</Button></span>
   if ('problem' in result) return <Dialog title={TITLE} width={720} onClose={onClose} foot={back}><AdviceBox advice={{ title: 'This cannot be brought in', text: result.problem }} /></Dialog>
@@ -124,7 +125,7 @@ function ReviewStep({ source, choices, onChange, onBack, onClose }: { source: So
         <Button look="primary" onClick={() => void bring()}>Import as a new show</Button>
       </>
     )}>
-      <Review source={source} result={result} choices={choices} onChange={onChange} />
+      <Review source={source} result={result} choices={choices} onChange={onChange} onSource={onSource} />
     </Dialog>
   )
 }

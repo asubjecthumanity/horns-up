@@ -1,5 +1,5 @@
-import type { DrillSet, Move, Performer, PerformerId, Pt, Show } from './types'
-import { dist, lerp, makeTrack, rotate, smoothPath, trackAt, turnBetween, type Track } from './geometry'
+import type { DrillSet, FollowMove, Id, Move, Performer, PerformerId, Pt, Show } from './types'
+import { dist, headingOf, lerp, makeTrack, rotate, smoothPath, trackAt, trackNear, trackSlice, turnBetween, type Track } from './geometry'
 
 /** Where every set falls on the running count. */
 export interface SetSpan {
@@ -47,22 +47,68 @@ export interface Travel {
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v)
 
-/** Tail (last follower → leader) joined to the leader's route, with each follower's start along it. */
-export function followTrack(line: Pt[], path: Pt[], smooth: boolean): { track: Track; starts: number[]; travel: number } {
-  const tail = line.slice().reverse()
-  const route = path.length && dist(path[0]!, line[0]!) < 1e-6 ? path.slice(1) : path
-  const leaderStart = tail.length - 1
-  const joined = [...tail, ...route]
-  // The line everyone already stands on stays as it is; only the leader's route is rounded.
-  const points = smooth && route.length > 1 ? [...tail.slice(0, -1), ...smoothPath([line[0]!, ...route])] : joined
-  const track = makeTrack(points)
+/** How far off the line a dot may be and still count as standing on it: under a tenth of the finest printed step. */
+const ON_LINE = 0.05
+
+export interface FollowLine {
+  /** Tail (last follower), through the leader, to the end of the leader's route. */
+  track: Track
+  /** How far along the track each person starts, leader first. */
+  starts: number[]
+  /** Ground the leader covers. */
+  travel: number
+}
+
+/** The ground a follow-the-leader walks, from where its people stand now. */
+export function followTrack(line: Pt[], { path, smooth, trail }: Pick<FollowMove, 'path' | 'smooth' | 'trail'>): FollowLine {
+  const leader = line[0]!
+  const route = path.slice(1)
+  const points: Pt[] = []
   const starts = new Array<number>(line.length).fill(0)
   let s = 0
-  for (let i = 1; i < tail.length; i++) {
-    s += dist(tail[i - 1]!, tail[i]!)
-    starts[leaderStart - i] = s
+  const step = (p: Pt): void => {
+    if (points.length) s += dist(points.at(-1)!, p)
+    points.push(p)
   }
+  // Between two people who still stand on the old trail the line keeps its bends; anyone since moved is walked to directly.
+  const ground = trail && trail.length > 1 ? makeTrack(trail) : null
+  let behind: number | null = null
+  for (let i = line.length - 1; i >= 0; i--) {
+    const spot: { s: number; off: number } | null = ground ? trackNear(ground, line[i]!, behind ?? 0, ON_LINE) : null
+    const here: number | null = spot && spot.off <= ON_LINE ? spot.s : null
+    if (ground && behind !== null && here !== null) trackSlice(ground, behind, here).slice(1, -1).forEach(step)
+    step(line[i]!)
+    starts[i] = s
+    behind = here
+  }
+  // The line everyone already stands on stays as it is; only the leader's route is rounded.
+  points.push(...(smooth && route.length > 1 ? smoothPath([leader, ...route]).slice(1) : route))
+  const track = makeTrack(points)
   return { track, starts, travel: Math.max(0, track.total - s) }
+}
+
+/**
+ * Whether a drawn path reads as a curve. A sharp turn was meant as a corner, and rounding one would swing the line
+ * outside the ground that was clicked.
+ */
+export function isGentle(path: Pt[]): boolean {
+  for (let i = 2; i < path.length; i++) {
+    const [a, b, c] = [path[i - 2]!, path[i - 1]!, path[i]!]
+    if (Math.abs(turnBetween(headingOf(b.x - a.x, b.y - a.y), headingOf(c.x - b.x, c.y - b.y))) > 50) return false
+  }
+  return path.length > 2
+}
+
+/**
+ * The stretch of the line one person covers. Their dot decides where they stop: if it is on the line they never leave
+ * the line, even when the set before has changed and the walk is longer or shorter than it was drawn. `off` is what is
+ * left over for a dot that was moved off the line by hand.
+ */
+export function followStretch(f: FollowLine, order: number, to: Pt): { from: number; to: number; off: Pt } {
+  const from = f.starts[order] ?? 0
+  const end = trackNear(f.track, to, from, ON_LINE, from + f.travel).s
+  const p = trackAt(f.track, end)
+  return { from, to: end, off: { x: to.x - p.x, y: to.y - p.y } }
 }
 
 /** Where a move leaves everyone when nothing else changes their spot. Only for moves that decide it themselves. */
@@ -75,7 +121,7 @@ export function naturalEnds(move: Move, before: Record<PerformerId, Pt>): Record
   if (move.kind === 'follow') {
     const ids = move.performerIds.filter((id) => before[id])
     if (!ids.length) return {}
-    const { track, starts, travel } = followTrack(ids.map((id) => before[id]!), move.path, move.smooth)
+    const { track, starts, travel } = followTrack(ids.map((id) => before[id]!), move)
     const out: Record<PerformerId, Pt> = {}
     ids.forEach((id, i) => (out[id] = trackAt(track, starts[i]! + travel)))
     return out
@@ -94,8 +140,7 @@ function window(move: Move | undefined, order: number, counts: number): [number,
 export function travelsInto(prev: DrillSet | undefined, set: DrillSet, ids: readonly PerformerId[]): Travel[] {
   const moveOf = new Map<PerformerId, { move: Move; order: number }>()
   for (const move of set.moves) move.performerIds.forEach((id, order) => moveOf.set(id, { move, order }))
-  const follows = new Map<Id, { track: Track; starts: number[]; travel: number; ids: PerformerId[] }>()
-  type Id = string
+  const follows = new Map<Id, FollowLine & { ids: PerformerId[] }>()
 
   return ids.map((id): Travel => {
     const to = set.positions[id] ?? prev?.positions[id] ?? { x: 0, y: 0 }
@@ -148,16 +193,14 @@ export function travelsInto(prev: DrillSet | undefined, set: DrillSet, ids: read
       let f = follows.get(move.id)
       if (!f) {
         const members = move.performerIds.filter((m) => prev.positions[m])
-        f = { ...followTrack(members.map((m) => prev.positions[m]!), move.path, move.smooth), ids: members }
+        f = { ...followTrack(members.map((m) => prev.positions[m]!), move), ids: members }
         follows.set(move.id, f)
       }
-      const s0 = f.starts[f.ids.indexOf(id)] ?? 0
-      const natural = trackAt(f.track, s0 + f.travel)
-      const drift = { x: to.x - natural.x, y: to.y - natural.y }
-      const { track, travel } = f
+      const { track } = f
+      const walk = followStretch(f, f.ids.indexOf(id), to)
       const at = (u: number): Pt => {
-        const p = trackAt(track, s0 + travel * u)
-        return { x: p.x + drift.x * u, y: p.y + drift.y * u }
+        const p = trackAt(track, walk.from + (walk.to - walk.from) * u)
+        return { x: p.x + walk.off.x * u, y: p.y + walk.off.y * u }
       }
       return make(sampledLength(at), at)
     }

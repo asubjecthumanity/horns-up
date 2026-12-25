@@ -5,7 +5,7 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist'
 import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker'
 import { ImportError } from '@core/import/parsed'
-import { placeText, type TextItem } from '@core/import/sheets'
+import { placeText, type TextItem } from '@core/import/lines'
 
 const MOST_PAGES = 3000
 

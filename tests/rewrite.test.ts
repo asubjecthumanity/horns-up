@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { newShow, SECTION_LIBRARY } from '@core/create'
 import { dist } from '@core/geometry'
 import { placeOf } from '@core/lines'
+import { compileShow } from '@core/motion'
 import * as ops from '@core/ops'
 import { packShow, unpackShow } from '@core/package'
 import { choicesFor, costInWords, describeSituation, makeRewriter, recommend, sparePeople, suggestTakers, type Choice, type Option, type Situation } from '@core/rewrite'
 import type { Form, Pt, Show } from '@core/types'
+import { changedSince, makeSheet } from '@share/words'
 import { showWith } from './helpers'
 
 /** Trumpets standing wherever `spots` says, not on any form, in `sets` identical sets. */
@@ -209,9 +211,9 @@ describe('someone leaves', () => {
     const before = ops.takeRevision(show, 'Before')
     for (const option of ['close', 'fill', 'hole'] as const) {
       const plan = planOf(show, leaves(show, [ids[3]!]), option)
-      const changes = ops.changesSince(plan.show, before.revisions[0]!)
-      expect(new Set(changes.map((c) => c.performerId))).toEqual(new Set(plan.people))
-      expect(changes).toHaveLength(plan.newDots)
+      const changes = changedSince(makeSheet(plan.show, 0.25), before.revisions[0]!)
+      expect(changes.people).toEqual(new Set(plan.people))
+      expect([...changes.sets.values()].reduce((n, sets) => n + sets.size, 0)).toBe(plan.newDots)
     }
   })
   it('slides mid-move spots along with the people', () => {
@@ -337,6 +339,64 @@ describe('changing instrument and trading', () => {
     expect(plan.show.sets[0]!.positions[t[2]!]!.y).toBeCloseTo(40)
     expect(moved(plan)).toHaveLength(3)
     expect(plan.show.performers).toHaveLength(14)
+  })
+  it('leaves the hole it says it leaves, even in a line both sections share', () => {
+    // C3 stands in the middle of one long line with the tenor saxes further along it, on a live form and on loose dots.
+    const mixed = (live: boolean): { show: Show; c: string[]; x: string[] } => {
+      const section = (code: string) => ({ ...SECTION_LIBRARY.find((s) => s.code === code)!, id: code })
+      let show = ops.addSection(ops.addSection(newShow(), section('C')), section('X'))
+      const c = ops.addPerformers(show, 'C', 6)
+      const x = ops.addPerformers(c.show, 'X', 4)
+      const order = [...c.ids, ...x.ids]
+      show = x.show
+      show = live
+        ? ops.addForm(show, 0, form({ kind: 'line', points: [{ x: -9, y: 20 }, { x: 9, y: 20 }], slots: order }))
+        : ops.setPositions(show, 0, Object.fromEntries(order.map((id, i) => [id, { x: -9 + i * 2, y: 20 }])))
+      show = ops.addSet(show, 0, 16)
+      return { show: ops.nudge(show, 1, order, 0, 8), c: c.ids, x: x.ids }
+    }
+    for (const live of [true, false]) {
+      const { show, c } = mixed(live)
+      const situation: Situation = { kind: 'switch', id: c[2]!, sectionId: 'X', spot: null }
+      const plan = planOf(show, situation, 'hole')
+      complete(plan.show)
+      plan.show.sets.forEach((set, i) => {
+        const old = show.sets[i]!.positions[c[2]!]!
+        for (const p of Object.values(set.positions)) expect(dist(p, old)).toBeGreaterThan(1.9)
+        expect(moved(plan, i)).toEqual([c[2]])
+        expect(plan.sets[i]!.gaps).toEqual([old])
+      })
+      expect(costInWords(plan, situation)).toBe('One person, 2 sets')
+      expect(plan.people).toEqual([c[2]])
+    }
+  })
+  it('counts no gap where somebody stands', () => {
+    const { show, t } = two()
+    for (const option of ['stay', 'close', 'hole'] as const) {
+      const plan = planOf(show, { kind: 'switch', id: t[2]!, sectionId: 'mel', spot: null }, option)
+      plan.sets.forEach((set, i) => {
+        for (const gap of set.gaps) for (const p of Object.values(plan.show.sets[i]!.positions)) expect(dist(p, gap)).toBeGreaterThan(1)
+      })
+    }
+  })
+  it('keeps the others on the drawn path when someone in a follow the leader leaves or moves over', () => {
+    const { show: s0, ids } = loose(row(6), 2)
+    const line = ids.slice().reverse()
+    const bent = ops.setPositions(s0, 0, Object.fromEntries(line.map((id, i) => [id, i < 3 ? { x: 10, y: 24 - i * 2 } : { x: 14 - i * 2, y: 20 }])))
+    const show = ops.putMove(bent, 1, { id: 'f', kind: 'follow', performerIds: line, path: [{ x: 10, y: 24 }, { x: 10, y: 36 }], smooth: false })
+    const walk = (s: Show, id: string): Pt[] => {
+      const c = compileShow(s)
+      return [0, 2, 4, 6, 8].map((t) => c.at(id, c.spans[1]!.start + t))
+    }
+    const strays = (s: Show, ids: string[]): number => Math.max(...ids.flatMap((id) => walk(s, id).map((p, i) => dist(p, walk(show, id)[i]!))))
+    // The person on the corner goes. Whoever is behind would cut across it if only their name were crossed out.
+    const gone = line[2]!
+    const rest = line.filter((id) => id !== gone)
+    const plan = planOf(show, { kind: 'switch', id: gone, sectionId: 'tpt', spot: null }, 'hole')
+    expect(plan.show.sets[1]!.moves[0]!.performerIds).toEqual(rest)
+    expect(strays(plan.show, rest)).toBeLessThan(0.05)
+    const crossedOut = ops.mapSet(plan.show, 1, (set) => ({ ...set, moves: [{ ...show.sets[1]!.moves[0]!, performerIds: rest }] }))
+    expect(strays(crossedOut, rest)).toBeGreaterThan(0.3)
   })
   it('can take an open spot in the new section', () => {
     const { show, t, m } = two()

@@ -6,12 +6,13 @@ import { buildShow, guessCounts, guessField, type Built, type CountsAre, type Fi
 import { ImportError } from '@core/import/parsed'
 import { findAllForms } from '@core/import/recognize'
 import { groupSections, type SectionGroup } from '@core/import/sections'
-import { readTable } from '@core/import/table'
+import { readTable, type TablePlan } from '@core/import/table'
 import { labelOf } from '@core/ops'
 import type { FieldPresetId, FieldSpec, PerformerId, Show } from '@core/types'
 import { plural, stepInches } from '@core/words'
 import { Icon } from '@app/ui/Icon'
 import { Field, IconButton, Select, Switch, TextInput } from '@app/ui/kit'
+import { UNITS } from './Columns'
 import { Preview } from './Preview'
 import type { Source } from './read'
 
@@ -62,7 +63,7 @@ const STEP_INCHES = stepInches(8)
 /** A finding this short is shown whole; a longer one starts with three lines. */
 const SHORT = 4
 
-export function Review({ source, result, choices, onChange }: { source: Source; result: Shaped; choices: Choices; onChange: (patch: Partial<Choices>) => void }): ReactNode {
+export function Review({ source, result, choices, onChange, onSource }: { source: Source; result: Shaped; choices: Choices; onChange: (patch: Partial<Choices>) => void; onSource: (source: Source) => void }): ReactNode {
   const { show, findings, shapes, moved } = result
   const [at, setAt] = useState(0)
   // Kept as labels: every change of a choice builds the show again, with new ids for the same people.
@@ -86,6 +87,7 @@ export function Review({ source, result, choices, onChange }: { source: Source; 
     <div className="imp-review">
       <div className="imp-look">
         <Preview show={show} index={index} marked={marked} />
+        {source.kind === 'table' && source.plan.roles.includes('x') && source.plan.roles.includes('y') && <Measured plan={source.plan} onChange={(plan) => onSource({ ...source, plan })} />}
         <div className="line">
           <IconButton icon="left" label="Set before" disabled={!index} onClick={() => go(index - 1)} />
           <span className="imp-set"><Select label="Set" value={String(index)} options={show.sets.map((s, i) => ({ value: String(i), label: `Set ${s.name}` }))} onChange={(v) => go(Number(v))} /></span>
@@ -128,6 +130,20 @@ function shapeWords(shapes: number, moved: number): string {
   if (!shapes) return 'No clear shapes were found.'
   const inches = Math.ceil(moved * STEP_INCHES - 0.01)
   return `${plural(shapes, 'shape')} found, so you can drag each one as a whole. ${inches ? `Fitting them moved people ${plural(inches, 'inch', 'inches')} at most, so a few dots may read differently from the paper.` : 'Nobody had to move.'}`
+}
+
+/** The size of the picture hangs on the unit, so a guess is owned up to right beside it. */
+function Measured({ plan, onChange }: { plan: TablePlan; onChange: (plan: TablePlan) => void }): ReactNode {
+  return (
+    <div className="line imp-measured">
+      <span className="imp-unit"><Select label="The numbers are in" value={plan.units.unit} options={UNITS} onChange={(unit) => onChange({ ...plan, units: { ...plan.units, unit }, guess: null })} /></span>
+      <p className={plan.guess ? 'imp-guess' : 'quiet-text'}>
+        {plan.guess
+          ? <><Icon name="flag" size={14} /><span>The unit is a guess, because the file does not name one. {plan.guess} If the band looks too big or too small, change it here.</span></>
+          : <span>The unit the numbers are read in. It sets the size of the whole picture.</span>}
+      </p>
+    </div>
+  )
 }
 
 function timing(show: Show, index: number): string {

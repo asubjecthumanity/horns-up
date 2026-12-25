@@ -4,7 +4,6 @@ import { basename, dirname, join } from 'node:path'
 import { app } from 'electron'
 import type { OpenedFile, RecoveryInfo } from '../preload/api'
 
-const KEEP_BACKUPS = 20
 const data = (...parts: string[]): string => join(app.getPath('userData'), ...parts)
 
 /** On Windows a virus scanner or OneDrive can hold a file for a moment just after it changes. Wait it out. */
@@ -20,8 +19,22 @@ async function swapIn(temp: string, path: string): Promise<void> {
   }
 }
 
+const turns = new Map<string, Promise<unknown>>()
+/** One job at a time for each file, in the order they were asked for. */
+function inTurn<T>(path: string, job: () => Promise<T>): Promise<T> {
+  const turn = (turns.get(path) ?? Promise.resolve()).catch(() => undefined).then(job)
+  turns.set(path, turn)
+  const done = (): void => {
+    if (turns.get(path) === turn) turns.delete(path)
+  }
+  turn.then(done, done)
+  return turn
+}
+
 /** Writes beside the target, flushes to disk, then swaps. A crash mid-save leaves the old file whole. */
-export async function writeSafely(path: string, bytes: Uint8Array): Promise<void> {
+export const writeSafely = (path: string, bytes: Uint8Array): Promise<void> => inTurn(path, () => writeNow(path, bytes))
+
+async function writeNow(path: string, bytes: Uint8Array): Promise<void> {
   const temp = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`)
   try {
     const handle = await fs.open(temp, 'w')
@@ -38,26 +51,51 @@ export async function writeSafely(path: string, bytes: Uint8Array): Promise<void
   }
 }
 
+const printOf = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
+/** What each show looked like on disk when this app last read or wrote it. */
+const known = new Map<string, string>()
+
 export async function readOpened(path: string): Promise<OpenedFile> {
-  return { path, name: basename(path), data: await fs.readFile(path) }
+  const data = await fs.readFile(path)
+  known.set(path, printOf(data))
+  return { path, name: basename(path), data }
 }
+
+/** False when the file has changed under us and `replace` was not asked for. Compares contents: syncing alone touches dates. */
+export const saveShow = (path: string, bytes: Uint8Array, replace: boolean): Promise<boolean> =>
+  inTurn(path, async () => {
+    const current = await fs.readFile(path).catch(() => null)
+    if (current && !replace && known.has(path) && known.get(path) !== printOf(current)) return false
+    if (current) await backUp(path, current)
+    await writeNow(path, bytes)
+    known.set(path, printOf(bytes))
+    return true
+  })
 
 // ───────────────────────── Earlier saves
 
 const backupDir = (path: string): string => data('backups', createHash('sha256').update(path).digest('hex').slice(0, 16))
 
-export async function backUp(path: string): Promise<void> {
-  let current: Buffer
-  try {
-    current = await fs.readFile(path)
-  } catch {
-    return // First save: nothing to keep yet.
+/** The last ten saves, and before those the last save of each day for thirty days with one. */
+export function backupsToKeep(ids: string[]): Set<string> {
+  const newest = ids.slice().sort((a, b) => parseInt(b, 10) - parseInt(a, 10))
+  const keep = new Set(newest.slice(0, 10))
+  const days = new Map<string, string>()
+  for (const id of newest) {
+    const day = new Date(parseInt(id, 10)).toDateString()
+    if (!days.has(day)) days.set(day, id)
   }
+  for (const id of [...days.values()].slice(0, 30)) keep.add(id)
+  return keep
+}
+
+async function backUp(path: string, current: Uint8Array): Promise<void> {
   const dir = backupDir(path)
   await fs.mkdir(dir, { recursive: true })
   await fs.writeFile(join(dir, `${Date.now()}.bak`), current)
-  const names = (await fs.readdir(dir)).filter((n) => n.endsWith('.bak')).sort()
-  for (const old of names.slice(0, -KEEP_BACKUPS)) await fs.rm(join(dir, old), { force: true })
+  const names = (await fs.readdir(dir)).filter((n) => /^\d+\.bak$/.test(n))
+  const keep = backupsToKeep(names)
+  for (const old of names) if (!keep.has(old)) await fs.rm(join(dir, old), { force: true })
 }
 
 export async function listBackups(path: string): Promise<{ id: string; savedAt: string; size: number }[]> {
@@ -114,7 +152,6 @@ export async function clearRecovery(id: string): Promise<void> {
 
 interface Stored { recents: { path: string; name: string; openedAt: string }[]; settings: Record<string, unknown> }
 let cache: Stored | null = null
-let writing: Promise<void> = Promise.resolve()
 
 async function stored(): Promise<Stored> {
   if (cache) return cache
@@ -125,7 +162,7 @@ async function stored(): Promise<Stored> {
   }
   return cache
 }
-const persist = (): Promise<void> => (writing = writing.catch(() => undefined).then(() => writeSafely(data('state.json'), Buffer.from(JSON.stringify(cache)))))
+const persist = (): Promise<void> => writeSafely(data('state.json'), Buffer.from(JSON.stringify(cache)))
 
 export async function recents(): Promise<Stored['recents']> {
   const s = await stored()

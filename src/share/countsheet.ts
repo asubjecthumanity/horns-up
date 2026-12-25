@@ -1,6 +1,6 @@
 /** The count sheet: the whole show as a table, the way it is usually kept in a spreadsheet. */
 import type { Show } from '@core/types'
-import { CAP, fitText, INK, measure, PAPER, Pen, RULE, SHADE, SOFT, wrap, type Face, type Page, type Paper, type Sheets } from './page'
+import { CAP, fitText, INK, measure, noteLines, PAPER, Pen, RULE, SHADE, SOFT, wrap, type Face, type NoteLine, type Page, type Paper, type Sheets } from './page'
 import { audienceName, clock, type Sheet } from './words'
 
 export interface CountSheetOptions {
@@ -45,7 +45,7 @@ export function makeCountSheet(sheet: Sheet, opts: CountSheetOptions): Sheets {
     column('From the top', (i) => (sheet.sets[i]!.end > sheet.sets[i]!.start ? `${sheet.sets[i]!.start + 1}–${sheet.sets[i]!.end}` : '')),
     ...(anyMark ? [column('Letter', (i) => sheet.sets[i]!.marks.join(', '), 'heavy')] : []),
     column('Bars', (i) => sheet.sets[i]!.bars),
-    ...(opts.times ? [column('Time', (i) => clock(sheet.sets[i]!.time - sheet.sets[0]!.time)), column('Tempo', (i) => String(Math.round(sheet.sets[i]!.bpm)))] : []),
+    ...(opts.times ? [column('Starts', (i) => clock(sheet.sets[i]!.time - sheet.sets[0]!.time)), column('Tempo', (i) => String(Math.round(sheet.sets[i]!.bpm)))] : []),
   ]
   let x = 0
   for (const c of columns) {
@@ -57,18 +57,10 @@ export function makeCountSheet(sheet: Sheet, opts: CountSheetOptions): Sheets {
   const textX = x
   const textW = width - x
 
-  interface Row { set: number; lines: { lead: string; text: string }[]; height: number; shaded: boolean }
+  interface Row { set: number; lines: NoteLine[]; height: number; shaded: boolean }
   const least = SIZE * (opts.roomy ? 3.4 : 1.9)
   const rows = opts.sets.map((i, n): Row => {
-    const lines: { lead: string; text: string }[] = []
-    for (const note of show.sets[i]!.notes) {
-      if (!note.text.trim()) continue
-      const lead = `${audienceName(note.audience, show)}: `
-      const words = note.text.trim().split(/\s+/).join(' ')
-      const first = wrap(words, textW - measure(lead, SIZE, 'bold'), SIZE)[0]!
-      lines.push({ lead, text: first })
-      for (const text of wrap(words.slice(first.length), textW, SIZE)) lines.push({ lead: '', text })
-    }
+    const lines = show.sets[i]!.notes.filter((n) => n.text.trim()).flatMap((n) => noteLines(audienceName(n.audience, show), n.text, textW, SIZE))
     if (opts.moves) for (const words of moveWords(show, i)) wrap(words, textW, SIZE).forEach((text) => lines.push({ lead: '', text }))
     return { set: i, lines, height: Math.max(least, SIZE * 0.6 + lines.length * SIZE * 1.3), shaded: n % 2 === 1 }
   })

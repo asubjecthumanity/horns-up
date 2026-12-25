@@ -8,7 +8,7 @@ import { labelOf } from '@core/ops'
 type Row = [set: string, counts: number | null, side: string, depth: string]
 const FH = 'On Front Hash (HS)'
 const sheets = (people: Record<string, Row[]>, title = ''): ParsedShow => ({
-  title, unread: [],
+  title, unread: [], remarks: [],
   people: Object.entries(people).map(([label, rows], i) => ({
     label: label.replace(/\*$/, ''), name: '', id: '', section: '', where: `page ${i + 1}`,
     dots: rows.map(([set, counts, side, depth]) => ({ set, counts, measure: '', side, depth, where: `page ${i + 1}` })),
