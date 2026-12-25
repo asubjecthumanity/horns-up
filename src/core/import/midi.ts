@@ -124,6 +124,7 @@ function readTrack(d: Uint8Array): TrackFacts {
       if (kind === 8 || kind === 9) facts.lastNote = tick
       i += kind === 0xc || kind === 0xd ? 1 : 2
     } else throw new MusicFileError(DAMAGED)
+    if (i > d.length) throw new MusicFileError(DAMAGED)
   }
   return facts
 }

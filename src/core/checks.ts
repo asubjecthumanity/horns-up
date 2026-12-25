@@ -43,7 +43,9 @@ export function problemsInto(show: Show, index: number): Problem[] {
     report = inspect(show, prev, set, compiled.travels(index))
     cache.set(set, { prev, performers: show.performers, limits: show.limits, field: show.field, props: show.props, report })
   }
-  return report.problems.map((p, k) => ({ ...p, setIndex: index, count: span.start + report.counts[k]! }))
+  const quiet = show.limits.quiet?.length ? new Set(show.limits.quiet) : null
+  const found = report.problems.map((p, k) => ({ ...p, setIndex: index, count: span.start + report.counts[k]! }))
+  return quiet ? found.filter((p) => !quiet.has(p.key)) : found
 }
 
 /** Biggest step of one trip, in steps-to-5, and whether it is walked mostly backwards or sideways. */

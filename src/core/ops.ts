@@ -270,7 +270,7 @@ export function renumberSets(show: Show): Show {
 }
 const letterFor = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : letterFor(Math.floor(i / 26) - 1) + letterFor(i % 26))
 
-const usesPlainNumbers = (show: Show): boolean => renumberSets(show).sets.every((s, i) => s === show.sets[i])
+export const usesPlainNumbers = (show: Show): boolean => renumberSets(show).sets.every((s, i) => s === show.sets[i])
 
 /** Adds a set after `after`, starting from where everyone already is. */
 export function addSet(show: Show, after: number, counts = 16): Show {

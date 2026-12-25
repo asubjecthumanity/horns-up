@@ -14,6 +14,7 @@ export function ChartMenu({ at, onClose }: { at: { x: number; y: number }; onClo
         { label: 'Select their sections', icon: 'people', run: () => run('edit.selectSection') },
         'line',
         { label: 'Snap to grid', icon: 'snap', keys: 'Mod+G', run: () => run('arrange.snap') },
+        { label: 'Cover and dress', icon: 'block', keys: 'Mod+D', disabled: n < 2, run: () => run('arrange.cover') },
         { label: 'Spread evenly', icon: 'spread', keys: 'Mod+E', disabled: n < 3, run: () => run('arrange.distribute') },
         { label: 'Mirror across the 50', icon: 'mirror', keys: 'Mod+M', run: () => run('arrange.mirror') },
         { label: 'Find the shortest paths', icon: 'shuffle', keys: 'Mod+Shift+A', disabled: s.setIndex === 0 || n < 2, run: () => run('arrange.assign') },

@@ -203,7 +203,7 @@ export interface DotStyle {
   vacant: boolean
 }
 
-export const dotRadius = (scale: number): number => Math.max(4.2, Math.min(12, scale * 0.52))
+export const dotRadius = (scale: number): number => Math.max(4.6, Math.min(12, scale * 0.56))
 
 export interface DotLayer {
   frame: Float64Array

@@ -32,7 +32,6 @@ export class Sculptor {
   private indices: number[] = []
   private slot = 0
   private bones: [number, number] = [0, 0]
-  private p = new Vector3()
 
   constructor(readonly fine: boolean) {}
 

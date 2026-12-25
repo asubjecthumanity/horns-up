@@ -2,6 +2,7 @@
 import type { DrillSet, Form, PerformerId, Pt, Show } from './types'
 import { dist } from './geometry'
 import { formSpots, isClosed } from './forms'
+import { readingOrder, readLine } from './lines'
 import { mapSet } from './ops'
 
 /**
@@ -146,7 +147,7 @@ export function seatOnForm(form: Form, ids: PerformerId[], from: Record<Performe
 }
 
 export interface ReassignOptions {
-  mode: 'smooth' | 'fair'
+  mode: AssignMode
   /** People may only trade with others in their own section, so the instrument picture stays the same. */
   withinSections: boolean
 }
@@ -171,9 +172,14 @@ export function reassignSet(show: Show, index: number, ids: PerformerId[], opts:
   /** person → person whose spot they take */
   const takes = new Map<PerformerId, PerformerId>()
   for (const g of groups.values()) {
-    const map = assign(g.map((id) => prev.positions[id]!), g.map((id) => cur.positions[id]!), opts.mode)
-    g.forEach((id, i) => {
-      if (map[i] !== i) takes.set(id, g[map[i]!]!)
+    // Keeping neighbours together only means something when both ends are read as lines.
+    const read = (set: DrillSet): PerformerId[] => (opts.mode === 'order' ? readingOrder(g.map((id) => set.positions[id]!)).map((k) => g[k]!) : g)
+    const walkers = read(prev)
+    const spots = read(cur)
+    const map = assign(walkers.map((id) => prev.positions[id]!), spots.map((id) => cur.positions[id]!), opts.mode, opts.mode === 'order' && !!readLine(spots.map((id) => cur.positions[id]!))?.closed)
+    walkers.forEach((id, i) => {
+      const spot = spots[map[i]!]!
+      if (spot !== id) takes.set(id, spot)
     })
   }
   if (!takes.size) return show

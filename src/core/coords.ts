@@ -17,9 +17,19 @@ export interface Coordinate {
   yDir: 'on' | 'in front of' | 'behind'
 }
 
-export type Rounding = 0.25 | 0.5 | 0.1 | 0.125 | 1
+export type Rounding = 0.25 | 0.5 | 0.1 | 0.125 | 0.01 | 1
 
 const roundTo = (v: number, r: number): number => Math.round(v / r) * r
+
+/** Everything a front-to-back spot can be measured from, front first. */
+export function references(field: FieldSpec): { name: string; short: string; y: number }[] {
+  const isFloor = field.kind === 'floor'
+  return [
+    { name: isFloor ? 'front edge' : 'front side line', short: isFloor ? 'FE' : 'FSL', y: 0 },
+    ...field.hashes,
+    { name: isFloor ? 'back edge' : 'back side line', short: isFloor ? 'BE' : 'BSL', y: field.depth },
+  ]
+}
 
 export function coordinateOf(p: Pt, field: FieldSpec, rounding: Rounding = 0.25): Coordinate {
   const lines = yardLines(field)
@@ -35,11 +45,7 @@ export function coordinateOf(p: Pt, field: FieldSpec, rounding: Rounding = 0.25)
   const xDir = Math.abs(dx) < 1e-6 ? 'on' : line.x === 0 ? 'outside' : Math.abs(p.x) < Math.abs(line.x) ? 'inside' : 'outside'
 
   const isFloor = field.kind === 'floor'
-  const refs = [
-    { name: isFloor ? 'front edge' : 'front side line', short: isFloor ? 'FE' : 'FSL', y: 0 },
-    ...field.hashes,
-    { name: isFloor ? 'back edge' : 'back side line', short: isFloor ? 'BE' : 'BSL', y: field.depth },
-  ]
+  const refs = references(field)
   let ref = refs[0]!
   for (const r of refs) if (Math.abs(r.y - p.y) < Math.abs(ref.y - p.y) - 1e-6) ref = r
   const dy = roundTo(p.y - ref.y, rounding)
@@ -53,6 +59,16 @@ export function coordinateOf(p: Pt, field: FieldSpec, rounding: Rounding = 0.25)
     ySteps: Math.abs(dy),
     yDir: Math.abs(dy) < 1e-6 ? 'on' : dy < 0 ? 'in front of' : 'behind',
   }
+}
+
+/** The spot a dot sheet describes: the way back from coordinateOf. Unknown yard lines and references return null. */
+export function pointOf(c: Pick<Coordinate, 'side' | 'line' | 'xSteps' | 'xDir' | 'ref' | 'ySteps' | 'yDir'>, field: FieldSpec): Pt | null {
+  const line = yardLines(field).find((l) => l.x >= 0 && (field.kind === 'floor' ? String(l.x) : String(l.yard)) === c.line)
+  const ref = references(field).find((r) => r.name === c.ref)
+  if (!line || !ref) return null
+  const x = line.x + (c.xDir === 'on' ? 0 : c.xDir === 'inside' ? -c.xSteps : c.xSteps)
+  const y = ref.y + (c.yDir === 'on' ? 0 : c.yDir === 'behind' ? c.ySteps : -c.ySteps)
+  return { x: c.side === 1 ? 0 - x : x, y }
 }
 
 /** 2.5 → "2.5", 2.25 → "2.25", 3 → "3". */

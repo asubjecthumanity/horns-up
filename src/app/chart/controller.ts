@@ -45,6 +45,8 @@ export class ChartController {
   /** Last pointer position over the chart, in steps; null when outside. */
   pointer: Pt | null = null
   cursor = 'default'
+  /** While dragging: performers the lead dot is lined up with, across or front to back. */
+  guides: { x: Pt | null; y: Pt | null } = { x: null, y: null }
   private press: Press | null = null
   private down = { x: 0, y: 0, moved: false }
 
@@ -266,6 +268,7 @@ export class ChartController {
       const dx = to.x - lead.x
       const dy = to.y - lead.y
       const ids = s.selection
+      this.findGuides(to)
       if (press.mid === null) s.previewGesture((show) => ops.nudge(show, i, ids, dx, dy))
       else {
         const count = press.mid
@@ -300,6 +303,20 @@ export class ChartController {
     this.setReadout()
   }
 
+  private findGuides(at: Pt): void {
+    const s = get()
+    const moving = new Set(s.selection)
+    const set = s.show.sets[s.setIndex]!
+    this.guides = { x: null, y: null }
+    for (const id in set.positions) {
+      if (moving.has(id)) continue
+      const p = set.positions[id]!
+      // The nearest match in each direction makes the shortest, clearest line.
+      if (Math.abs(p.x - at.x) < 0.02 && (!this.guides.x || dist(p, at) < dist(this.guides.x, at))) this.guides.x = p
+      if (Math.abs(p.y - at.y) < 0.02 && (!this.guides.y || dist(p, at) < dist(this.guides.y, at))) this.guides.y = p
+    }
+  }
+
   private dragBox(press: Extract<Press, { kind: 'box' }>, p: Pt, e: PointerEvent): void {
     const s = get()
     const { box, handle } = press
@@ -331,6 +348,7 @@ export class ChartController {
     const s = get()
     const press = this.press
     this.press = null
+    this.guides = { x: null, y: null }
     if (!press) return
     if (press.kind === 'draft') return this.finishDrag(e)
     if (press.kind === 'dots' && !this.down.moved) {
@@ -385,6 +403,12 @@ export class ChartController {
 
   enter(): void {
     if (this.draft?.kind === 'form' || this.draft?.kind === 'follow') this.finishClicks()
+  }
+
+  /** Where the dragged dot is now, for drawing guides from it. */
+  leadSpot(): Pt | null {
+    const s = get()
+    return this.press?.kind === 'dots' && s.gesture ? compileShow(s.show).at(this.press.lead, s.count) : null
   }
 
   /** Leaving a tool drops whatever was half drawn with it. */

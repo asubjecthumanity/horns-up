@@ -216,6 +216,8 @@ export interface Limits {
   minStepsToFiveBack: number
   /** Closest two people may pass, in steps. */
   clearance: number
+  /** Checks the writer has answered "I meant this" to: a problem's key, a note's key, or a whole kind of note. */
+  quiet?: string[]
 }
 
 /** A printed or sent version, kept so later edits can be compared with what students already hold. */

@@ -1,0 +1,52 @@
+appId: net.freemanmiller.coverdown
+productName: Coverdown
+copyright: Copyright © 2026 Freeman Miller
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+# Everything the app needs is bundled by Vite; nothing native, so Windows builds come off a Mac.
+npmRebuild: false
+asar: true
+electronLanguages: [en, en-US, en_US]
+fileAssociations:
+  - ext: coverdown
+    name: Coverdown show
+    description: Coverdown marching band show
+    role: Editor
+    icon: resources/icon
+    mimeType: application/vnd.coverdown.show
+mac:
+  category: public.app-category.music
+  icon: resources/icon.icns
+  # No Apple Developer ID yet. Ad-hoc signing is the minimum Apple Silicon will run; the hardened runtime would refuse it.
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+  target:
+    - { target: dmg, arch: [arm64, x64] }
+  artifactName: Coverdown-${version}-mac-${arch}.${ext}
+  extendInfo:
+    NSHumanReadableCopyright: Copyright © 2026 Freeman Miller. MIT licence.
+dmg:
+  title: Coverdown
+  contents:
+    - { x: 150, y: 190 }
+    - { x: 390, y: 190, type: link, path: /Applications }
+  window: { width: 540, height: 380 }
+win:
+  icon: resources/icon.ico
+  target:
+    - { target: nsis, arch: [x64, arm64] }
+  artifactName: Coverdown-${version}-windows-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  buildUniversalInstaller: false
+  createDesktopShortcut: true
+  shortcutName: Coverdown
+toolsets:
+  nsis: 1.2.1

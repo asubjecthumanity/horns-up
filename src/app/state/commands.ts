@@ -2,6 +2,7 @@
 import { reassignSet } from '@core/assign'
 import { centroid } from '@core/geometry'
 import * as ops from '@core/ops'
+import { coverAndDress } from '@core/tidy'
 import type { PerformerId, Pt } from '@core/types'
 import { chartCamera } from '@app/chart/camera'
 import { closeShow, openShow, saveShow, settleUnsaved } from './documents'
@@ -125,6 +126,7 @@ export const COMMANDS: Record<string, () => void> = {
   'set.renumber': () => get().apply('Renumber sets', ops.renumberSets),
 
   'arrange.snap': () => onSelection('Snap to grid', (show, i, ids) => ops.snapSelection(show, i, ids, get().snap || 1)),
+  'arrange.cover': () => onSelection('Cover and dress', (show, i, ids) => coverAndDress(show, i, ids), 2),
   'arrange.distribute': spreadEvenly,
   'arrange.alignX': () => align('x'),
   'arrange.alignY': () => align('y'),
@@ -182,6 +184,36 @@ export function run(command: string): void {
   COMMANDS[command]?.()
 }
 
+/** Spots copied from one set, waiting to be pasted into another. Kept in the window, not the system clipboard. */
+let copied: { from: string; spots: Record<PerformerId, Pt>; facings: Record<PerformerId, number> } | null = null
+
+function copySpots(): boolean {
+  const s = get()
+  if (!s.selection.length) return false
+  const set = s.show.sets[s.setIndex]!
+  copied = {
+    from: set.name,
+    spots: Object.fromEntries(s.selection.map((id) => [id, set.positions[id]!])),
+    facings: Object.fromEntries(s.selection.map((id) => [id, set.facings[id] ?? 0])),
+  }
+  s.toast(`Copied ${s.selection.length === 1 ? 'one spot' : `${s.selection.length} spots`} from set ${set.name}. Go to another set and paste.`)
+  return true
+}
+
+function pasteSpots(): boolean {
+  const s = get()
+  if (!copied) return false
+  const { from, spots, facings } = copied
+  const ids = Object.keys(spots).filter((id) => s.show.sets[s.setIndex]!.positions[id])
+  if (!ids.length) return false
+  if (!atSet(s)) s.goToSet(s.setIndex)
+  s.apply(`Paste spots from set ${from}`, (show) =>
+    ids.reduce((sh, id) => ops.setFacing(sh, s.setIndex, [id], facings[id]!), ops.setPositions(show, s.setIndex, Object.fromEntries(ids.map((id) => [id, spots[id]!])))),
+  )
+  s.select(ids)
+  return true
+}
+
 const typing = (): boolean => {
   const el = document.activeElement
   return el instanceof HTMLInputElement ? !['checkbox', 'radio', 'range', 'color', 'button'].includes(el.type) : el instanceof HTMLTextAreaElement || (el instanceof HTMLElement && el.isContentEditable)
@@ -232,6 +264,15 @@ export function startCommandServices(): () => void {
       tool()
     }
   }
+  // Copy and paste arrive from the Edit menu as clipboard events, so text fields keep working untouched.
+  const onCopy = (e: ClipboardEvent): void => {
+    if (get().screen === 'editor' && !typing() && !document.querySelector('dialog[open]') && !window.getSelection()?.toString() && copySpots()) e.preventDefault()
+  }
+  const onPaste = (e: ClipboardEvent): void => {
+    if (get().screen === 'editor' && !typing() && !document.querySelector('dialog[open]') && pasteSpots()) e.preventDefault()
+  }
+  document.addEventListener('copy', onCopy)
+  document.addEventListener('paste', onPaste)
   window.addEventListener('keydown', onKey)
   const stopMenu = window.desk.onMenu((command) => {
     // While someone is typing, undo and select-all belong to the text.
@@ -243,6 +284,8 @@ export function startCommandServices(): () => void {
     run(command)
   })
   return () => {
+    document.removeEventListener('copy', onCopy)
+    document.removeEventListener('paste', onPaste)
     window.removeEventListener('keydown', onKey)
     stopMenu()
   }

@@ -4,6 +4,7 @@ import { problemsInto } from '@core/checks'
 import { dist } from '@core/geometry'
 import * as ops from '@core/ops'
 import type { Pt } from '@core/types'
+import { coverAndDress } from '@core/tidy'
 import { showWith } from './helpers'
 
 const rand = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32)
@@ -84,5 +85,14 @@ describe('checks', () => {
     const { ids, show: s0 } = showWith(2)
     const show = ops.setPositions(s0, 0, { [ids[1]!]: { x: 0, y: 20 } })
     expect(problemsInto(show, 0)[0]).toMatchObject({ kind: 'sameSpot', performerIds: ids })
+  })
+})
+
+describe('cover and dress', () => {
+  it('straightens a messy block and leaves people who belong elsewhere', () => {
+    const { ids, show: s0 } = showWith(5)
+    const messy = ops.setPositions(s0, 0, Object.fromEntries([[0.2, 20.1], [2.1, 19.8], [-0.2, 22.2], [1.9, 22], [9, 30]].map(([x, y], i) => [ids[i]!, { x: x!, y: y! }])))
+    const p = coverAndDress(messy, 0, ids).sets[0]!.positions
+    expect(ids.map((id) => [p[id]!.x, p[id]!.y])).toEqual([[0, 20], [2, 20], [0, 22], [2, 22], [9, 30]])
   })
 })

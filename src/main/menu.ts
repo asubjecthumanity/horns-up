@@ -32,6 +32,7 @@ const MENUS: Record<string, Item[]> = {
   ],
   Arrange: [
     ['Snap to grid', 'arrange.snap', 'CmdOrCtrl+G'],
+    ['Cover and dress', 'arrange.cover', 'CmdOrCtrl+D'],
     ['Spread evenly', 'arrange.distribute', 'CmdOrCtrl+E'],
     ['Line up front to back', 'arrange.alignX'],
     ['Line up side to side', 'arrange.alignY'],

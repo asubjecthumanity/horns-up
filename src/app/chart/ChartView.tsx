@@ -35,6 +35,8 @@ export function ChartView(): ReactNode {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [readout, setReadout] = useState<Readout | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  /** Reached with the Tab key. Shortcuts must not light up the whole field, so :focus-visible is too eager. */
+  const [tabbed, setTabbed] = useState(false)
   const engine = useMemo(() => ({ queued: 0, controller: null as ChartController | null }), [])
 
   useEffect(() => {
@@ -169,17 +171,20 @@ export function ChartView(): ReactNode {
   const flip = readout && readout.x > cam.width - 260
 
   return (
-    <div ref={host} className="chart">
+    <div ref={host} className="chart" data-tabbed={tabbed}>
       <canvas
         ref={canvas}
         className="chart-canvas"
         role="application"
         aria-label="Field chart. Arrow keys move the selected performers; Alt with arrows steps through counts and sets."
         tabIndex={0}
+        onFocus={(e) => setTabbed(e.target.matches(':focus-visible'))}
+        onBlur={() => setTabbed(false)}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           e.currentTarget.focus({ preventScroll: true })
           setMenu(null)
+          setTabbed(false)
           engine.controller?.pointerDown(e, ...at(e))
         }}
         onPointerLeave={() => engine.controller?.leave()}
@@ -261,6 +266,17 @@ function paintScene(ctx: CanvasRenderingContext2D, s: Store, c: ChartController)
     if (x1 > x0 && y1 > y0) ctx.strokeRect(x0, y0, x1 - x0, y1 - y0)
     ctx.setLineDash([])
     for (const h of handles) drawHandle(ctx, h, t, h.id === 'turn')
+  }
+
+  const lead = c.leadSpot()
+  if (lead) {
+    ctx.strokeStyle = t.go
+    ctx.lineWidth = 1
+    for (const other of [c.guides.x, c.guides.y]) {
+      if (!other) continue
+      tracePath(ctx, cam, [lead, other])
+      ctx.stroke()
+    }
   }
 
   paintDraft(ctx, s, c)
