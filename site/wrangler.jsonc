@@ -1,8 +1,9 @@
-// The landing page at hornsup.freemanmiller.net. Files only, no code runs on the server.
+// The landing page at hornsup.freemanmiller.net. Plain files, except that the video goes through src/video.js.
 {
   "name": "horns-up",
+  "main": "src/video.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public" },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/beacon.mp4"] },
   "routes": [{ "pattern": "hornsup.freemanmiller.net", "custom_domain": true }],
   "workers_dev": false
 }
